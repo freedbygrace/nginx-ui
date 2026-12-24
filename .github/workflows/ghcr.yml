@@ -1,0 +1,168 @@
+# Builds the Docker image of a fork and pushes it to the fork's GitHub
+# Container Registry (ghcr.io/<owner>/<repo>), so a fork can run its changes
+# without the Docker Hub credentials the Build workflow needs. Linux amd64 and
+# arm64 only. It never runs in the upstream repository.
+name: GHCR image
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    if: github.repository != '0xJacky/nginx-ui'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Build
+        run: |
+          bun ci
+          bun run build
+
+      - name: Archive app artifacts
+        uses: ./.github/actions/upload-artifact-retry
+        with:
+          name: app-dist
+          path: app/dist
+
+  binary:
+    needs: app
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goarch: amd64
+            cc: x86_64-linux-musl
+          - goarch: arm64
+            cc: aarch64-linux-musl
+    env:
+      CGO_ENABLED: 1
+      GOOS: linux
+      GOARCH: ${{ matrix.goarch }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ^1.27.5
+
+      - name: Download app artifacts
+        uses: ./.github/actions/download-artifact-retry
+        with:
+          name: app-dist
+          path: app/dist
+
+      - name: Generate files
+        env:
+          GOARCH: amd64
+        run: go generate cmd/version/generate.go
+
+      - name: Install musl cross compiler
+        uses: nginxui/musl-cross-compilers@57f4de0b40cd0b53b1dc02fb8b317d87f78f3483 # v1
+        id: musl
+        with:
+          target: ${{ matrix.cc }}
+
+      - name: Build
+        run: |
+          export PATH="${{ steps.musl.outputs.path }}:$PATH" CC=${{ matrix.cc }}-gcc CXX=${{ matrix.cc }}-g++
+          mkdir -p dist
+          go build -trimpath -tags=jsoniter -ldflags "-w --extldflags '-static' -X 'github.com/0xJacky/Nginx-UI/settings.buildTime=$(date +%s)'" -o dist/nginx-ui -v main.go
+
+      - name: Archive binary
+        uses: ./.github/actions/upload-artifact-retry
+        with:
+          name: nginx-ui-linux-${{ matrix.goarch }}
+          path: dist/nginx-ui
+
+  image:
+    needs: binary
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download binaries
+        uses: ./.github/actions/download-artifact-retry
+        with:
+          pattern: nginx-ui-linux-*
+          path: ./dist
+
+      - name: Prepare build context
+        run: |
+          chmod +x ./dist/nginx-ui-*/nginx-ui
+          cp ./Dockerfile ./dist
+          cp -rp ./resources ./dist
+
+      # Same as the Build workflow: bundle the newest DNS-01 plugin release
+      # this build can run.
+      - name: Fetch bundled plugins
+        run: |
+          config_dir="$(mktemp -d)"
+          touch "$config_dir/app.ini"
+          for platform in linux-amd64 linux-arm64; do
+            ./dist/nginx-ui-linux-amd64/nginx-ui --config "$config_dir/app.ini" \
+              plugin fetch com.nginxui.dns01 --platform "$platform" --out "./dist/plugins/$platform"
+          done
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ./dist
+          file: ./dist/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
