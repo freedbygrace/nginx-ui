@@ -227,11 +227,9 @@ msgstr ""
 "الحصول على الشهادة له، مع دعم النطاقات المتعددة."
 
 msgid ""
-"The certificate for the domain is checked every 30 minutes and renewed when "
-"its remaining validity reaches the threshold configured in settings."
-msgstr ""
-"يتم فحص شهادة النطاق كل 30 دقيقة ويتم تجديدها عندما تصل صلاحيتها المتبقية "
-"إلى الحد المحدد في الإعدادات."
+"The certificate for the domain is checked every 30 minutes and renewed as "
+"configured in the certificate settings."
+msgstr "يتم فحص شهادة النطاق كل 30 دقيقة وتجديدها وفقًا لإعدادات الشهادات."
 
 msgid ""
 "Make sure you have configured a reverse proxy for .well-known directory to "
@@ -1602,6 +1600,16 @@ msgstr ""
 "فترة التجديد البالغة %{days} يومًا طويلة جدًا بالنسبة إلى الشهادات الصالحة "
 "لمدة %{validity} يومًا التي يصدرها Let's Encrypt ابتداءً من %{date}"
 
+msgid "Certificate Renewal Too Frequent"
+msgstr "تجديد الشهادات متكرر جدًا"
+
+msgid ""
+"Certificates renew %{days} days after they were issued, which can run into "
+"the Let's Encrypt rate limits"
+msgstr ""
+"يتم تجديد الشهادات بعد %{days} يومًا من إصدارها، مما قد يؤدي إلى بلوغ حدود "
+"المعدل لدى Let's Encrypt"
+
 msgid "Sync Password File Success"
 msgstr "تمت مزامنة ملف كلمات المرور بنجاح"
 
@@ -2888,6 +2896,57 @@ msgstr "لا يوجد للشهادة تنبيه {0}"
 
 msgid "Database is not initialized"
 msgstr "قاعدة البيانات غير مهيأة"
+
+msgid "Select at least one certificate to replace"
+msgstr "اختر شهادة واحدة على الأقل لاستبدالها"
+
+msgid "Invalid or repeated site or stream: {0}"
+msgstr "موقع أو تدفق غير صالح أو مكرر: {0}"
+
+msgid "A selected certificate of {0} cannot be replaced"
+msgstr "لا يمكن استبدال إحدى الشهادات المحددة في {0}"
+
+msgid "Select only one certificate per server block in {0}"
+msgstr "اختر شهادة واحدة فقط لكل كتلة خادم في {0}"
+
+msgid ""
+"Nothing was changed, because these changed since the preview: {0}; check "
+"them again"
+msgstr "لم يتغير شيء، لأن ما يلي تغيّر منذ المعاينة: {0}؛ تحقق منه مرة أخرى"
+
+msgid ""
+"Nothing was changed: the certificate is not confirmed for these server "
+"names: {0}"
+msgstr "لم يتغير شيء: لم يتم تأكيد الشهادة لأسماء الخوادم هذه: {0}"
+
+msgid "The certificate was issued for another node and cannot be used here"
+msgstr "صدرت الشهادة لعقدة أخرى ولا يمكن استخدامها هنا"
+
+msgid "The certificate cannot be used: {0}"
+msgstr "لا يمكن استخدام الشهادة: {0}"
+
+msgid "The certificate is expired or not valid yet"
+msgstr "انتهت صلاحية الشهادة أو لم تبدأ بعد"
+
+msgid "Nothing was changed: the configuration of {0} was rejected: {1}"
+msgstr "لم يتغير شيء: تم رفض تكوين {0}: {1}"
+
+msgid "Nothing was changed: backing up {0} failed: {1}"
+msgstr "لم يتغير شيء: فشل النسخ الاحتياطي لـ {0}: {1}"
+
+msgid "Writing {0} failed, every file was restored: {1}"
+msgstr "فشلت كتابة {0}، وتمت استعادة جميع الملفات: {1}"
+
+msgid "The Nginx configuration test failed, every file was restored: {0}"
+msgstr "فشل اختبار تكوين Nginx، وتمت استعادة جميع الملفات: {0}"
+
+msgid "The Nginx reload failed, every file was restored: {0}"
+msgstr "فشلت إعادة تحميل Nginx، وتمت استعادة جميع الملفات: {0}"
+
+msgid ""
+"The change failed and not everything could be restored, check the "
+"configuration: {0}"
+msgstr "فشل التغيير وتعذرت استعادة كل شيء، تحقق من التكوين: {0}"
 
 msgid "Filename is empty"
 msgstr "اسم الملف فارغ"
@@ -4298,6 +4357,47 @@ msgstr ""
 
 msgid "Upstream names starting with {0} are reserved for ingresses"
 msgstr "الأسماء الأعلى في التدفق التي تبدأ بـ {0} محجوزة للingresses"
+
+msgid "Session persistence and drain mode need nginx {0} or later"
+msgstr "يتطلب ثبات الجلسة ووضع التفريغ nginx {0} أو أحدث"
+
+msgid ""
+"Invalid session cookie name: {0}; use letters, digits, dots, underscores and "
+"hyphens"
+msgstr ""
+"اسم ملف تعريف ارتباط الجلسة غير صالح: {0}؛ استخدم الأحرف والأرقام والنقاط "
+"والشرطات السفلية والواصلات"
+
+msgid ""
+"Invalid session cookie lifetime: {0}; use an nginx time such as 1h, or max"
+msgstr ""
+"مدة ملف تعريف ارتباط الجلسة غير صالحة: {0}؛ استخدم مدة بصيغة nginx مثل 1h، "
+"أو max"
+
+msgid "Invalid session cookie domain: {0}"
+msgstr "نطاق ملف تعريف ارتباط الجلسة غير صالح: {0}"
+
+msgid "Invalid session cookie path: {0}; it starts with a slash"
+msgstr "مسار ملف تعريف ارتباط الجلسة غير صالح: {0}؛ يجب أن يبدأ بشرطة مائلة"
+
+msgid "Invalid SameSite value of the session cookie: {0}"
+msgstr "قيمة SameSite لملف تعريف ارتباط الجلسة غير صالحة: {0}"
+
+msgid "Browsers accept a SameSite=None cookie only when it is Secure"
+msgstr "لا تقبل المتصفحات ملف تعريف ارتباط SameSite=None إلا إذا كان Secure"
+
+msgid ""
+"Session persistence is set by its switch; remove the sticky directive from "
+"the additional directives"
+msgstr ""
+"يُضبط ثبات الجلسة من مفتاحه الخاص؛ أزل التوجيه sticky من التوجيهات الإضافية"
+
+msgid ""
+"Every server is draining or disabled, so new clients would get an error; "
+"keep one server on"
+msgstr ""
+"جميع الخوادم قيد التفريغ أو معطلة، لذا سيتلقى العملاء الجدد خطأً؛ أبقِ خادمًا "
+"واحدًا قيد التشغيل"
 
 msgid "Upstream not found: {0}"
 msgstr "لم يتم العثور على upstream: {0}"
@@ -6468,6 +6568,9 @@ msgstr "التحقق عبر DNS-01 غير متاح"
 msgid "Renewal threshold is too long for shorter lifetimes"
 msgstr "حد التجديد طويل جدًا بالنسبة إلى مدد الصلاحية الأقصر"
 
+msgid "Certificates renew too soon after they were issued"
+msgstr "يتم تجديد الشهادات في وقت مبكر جدًا بعد إصدارها"
+
 msgid ""
 "Let's Encrypt has rejected certificate requests that ask for OCSP Must "
 "Staple since %{date}, so renewing such a certificate fails."
@@ -6529,6 +6632,22 @@ msgstr ""
 "يقلّص Let's Encrypt مدة صلاحية الشهادات. إذا تجاوز حد التجديد نصف مدة "
 "الصلاحية، فستُجدَّد الشهادات قبل الحاجة بوقت طويل."
 
+msgid ""
+"Certificates renew %{days} days after they were issued. Let's Encrypt issues "
+"at most 5 certificates for the same domains in 7 days, so renewals this "
+"frequent can be refused."
+msgstr ""
+"يتم تجديد الشهادات بعد %{days} يومًا من إصدارها. تصدر Let's Encrypt ما لا "
+"يزيد عن 5 شهادات للنطاقات نفسها خلال 7 أيام، لذلك قد تُرفض عمليات التجديد "
+"المتكررة بهذا الشكل."
+
+msgid ""
+"Let's Encrypt issues at most 5 certificates for the same domains in 7 days, "
+"so very frequent renewals can be refused."
+msgstr ""
+"تصدر Let's Encrypt ما لا يزيد عن 5 شهادات للنطاقات نفسها خلال 7 أيام، لذلك "
+"قد تُرفض عمليات التجديد المتكررة جدًا."
+
 msgid "Turn off OCSP Must Staple and issue the certificate again."
 msgstr "أوقف OCSP Must Staple ثم أصدر الشهادة مرة أخرى."
 
@@ -6566,6 +6685,13 @@ msgstr "اضبط حد تجديد الشهادة في التفضيلات على %
 
 msgid "Lower the certificate renewal threshold in Preferences."
 msgstr "خفّض حد تجديد الشهادة في التفضيلات."
+
+msgid ""
+"Set Renew After Issuance in Preferences to %{days} days or more, or to 0 to "
+"turn it off."
+msgstr ""
+"اضبط \"التجديد بعد الإصدار\" في التفضيلات على %{days} يومًا أو أكثر، أو على 0 "
+"لإيقافه."
 
 msgid "Takes effect on %{date}"
 msgstr "يسري اعتبارًا من %{date}"
@@ -6707,6 +6833,9 @@ msgstr "فشل التجديد"
 
 msgid "Needs action"
 msgstr "يتطلب إجراءً"
+
+msgid "Replace on sites/streams"
+msgstr "الاستبدال في المواقع/التدفقات"
 
 msgid "Failed to scan certificates"
 msgstr "فشل فحص الشهادات"
@@ -6883,6 +7012,15 @@ msgstr[4] ""
 "حد التجديد هو %{threshold} يومًا. ينطبق على %{count} شهادة من Let's Encrypt."
 msgstr[5] ""
 "حد التجديد هو %{threshold} يومًا. ينطبق على %{count} شهادة من Let's Encrypt."
+
+msgid "It applies to %{count} Let's Encrypt certificate."
+msgid_plural "It applies to %{count} Let's Encrypt certificates."
+msgstr[0] "لا ينطبق على أي شهادة من Let's Encrypt (%{count})."
+msgstr[1] "ينطبق على شهادة واحدة من Let's Encrypt."
+msgstr[2] "ينطبق على شهادتين من Let's Encrypt."
+msgstr[3] "ينطبق على %{count} شهادات من Let's Encrypt."
+msgstr[4] "ينطبق على %{count} شهادة من Let's Encrypt."
+msgstr[5] "ينطبق على %{count} شهادة من Let's Encrypt."
 
 msgid ""
 "The current certificate still includes client authentication; renewed ones "
@@ -7353,6 +7491,108 @@ msgstr "تجديد الشهادة"
 
 msgid "Renew"
 msgstr "تجديد"
+
+msgid "Site or stream"
+msgstr "الموقع أو التدفق"
+
+msgid "Certificate in use"
+msgstr "الشهادة المستخدمة"
+
+msgid "Certificate replaced in %{count} site or stream"
+msgid_plural "Certificate replaced in %{count} sites and streams"
+msgstr[0] "تم استبدال الشهادة في %{count} موقع وتدفق"
+msgstr[1] "تم استبدال الشهادة في موقع أو تدفق واحد (%{count})"
+msgstr[2] "تم استبدال الشهادة في موقعين أو تدفقين (%{count})"
+msgstr[3] "تم استبدال الشهادة في %{count} مواقع وتدفقات"
+msgstr[4] "تم استبدال الشهادة في %{count} موقعًا وتدفقًا"
+msgstr[5] "تم استبدال الشهادة في %{count} موقع وتدفق"
+
+msgid "The selected sites and streams will load this certificate:"
+msgstr "ستحمّل المواقع والتدفقات المحددة هذه الشهادة:"
+
+msgid "The certificates were not replaced"
+msgstr "لم يتم استبدال الشهادات"
+
+msgid "No site or stream loads a certificate"
+msgstr "لا يوجد موقع أو تدفق يحمّل شهادة"
+
+msgid "Already uses this certificate"
+msgstr "يستخدم هذه الشهادة بالفعل"
+
+msgid "Not valid for: %{names}"
+msgstr "غير صالحة لـ: %{names}"
+
+msgid "The certificate is not valid for: %{names}"
+msgstr "الشهادة غير صالحة لـ: %{names}"
+
+msgid "Replace anyway; browsers will show a warning for these names"
+msgstr "الاستبدال على أي حال؛ ستعرض المتصفحات تحذيرًا لهذه الأسماء"
+
+msgid ""
+"All files are changed together. If the Nginx configuration test or the "
+"reload fails, every file gets its previous content back."
+msgstr ""
+"يتم تغيير جميع الملفات معًا. إذا فشل اختبار تكوين Nginx أو إعادة تحميله، "
+"يستعيد كل ملف محتواه السابق."
+
+msgid ""
+"Some of the files are not loaded by the Nginx of this node, so it cannot "
+"test them."
+msgstr "بعض الملفات لا يحمّلها Nginx في هذه العقدة، لذا لا يستطيع اختبارها."
+
+msgid ""
+"Files with sync nodes are sent to those nodes afterwards. Each node tests "
+"its copy itself, and a failure there does not undo the change here."
+msgstr ""
+"تُرسل بعد ذلك الملفات التي لها عقد مزامنة إلى تلك العقد. تختبر كل عقدة نسختها "
+"بنفسها، والفشل هناك لا يلغي التغيير هنا."
+
+msgid "Cannot be compared with the certificate: %{names}"
+msgstr "لا يمكن مقارنتها بالشهادة: %{names}"
+
+msgid "Review changes (%{count})"
+msgstr "مراجعة التغييرات (%{count})"
+
+msgid "Replace"
+msgstr "استبدال"
+
+msgid "Set in an included file that other files may share. Change it there."
+msgstr "محدد في ملف مضمَّن قد تشترك فيه ملفات أخرى. غيّره هناك."
+
+msgid "The path contains a variable"
+msgstr "يحتوي المسار على متغير"
+
+msgid "The value is not a file path"
+msgstr "القيمة ليست مسار ملف"
+
+msgid "The server block has no key for this certificate"
+msgstr "لا يوجد في كتلة الخادم مفتاح لهذه الشهادة"
+
+msgid "Set outside a server block, so it also applies to other sites"
+msgstr "محدد خارج كتلة الخادم، لذا ينطبق على مواقع أخرى أيضًا"
+
+msgid ""
+"The server block keeps another certificate with the key type of the new one. "
+"Nginx serves only one per key type."
+msgstr ""
+"تحتفظ كتلة الخادم بشهادة أخرى بنوع مفتاح الشهادة الجديدة. يستخدم Nginx شهادة "
+"واحدة فقط لكل نوع مفتاح."
+
+msgid ""
+"The server block keeps another certificate whose key type cannot be read"
+msgstr "تحتفظ كتلة الخادم بشهادة أخرى لا يمكن قراءة نوع مفتاحها"
+
+msgid "The site is in maintenance mode. Turn it off first."
+msgstr "الموقع في وضع الصيانة. أوقفه أولاً."
+
+msgid "An ingress generates this site. Change the ingress instead."
+msgstr "يُنشئ Ingress هذا الموقع. غيّر Ingress بدلاً من ذلك."
+
+msgid "Nginx loads a copy of this file instead of a link to it"
+msgstr "يحمّل Nginx نسخة من هذا الملف بدلاً من رابط إليه"
+
+msgid "The file cannot be read or parsed"
+msgstr "لا يمكن قراءة الملف أو تحليله"
 
 msgid "Retry"
 msgstr "إعادة المحاولة"
@@ -10462,6 +10702,18 @@ msgid ""
 msgstr ""
 "تجديد الشهادات عندما تكون صلاحيتها المتبقية أقل من أو تساوي هذه القيمة."
 
+msgid "Renew After Issuance"
+msgstr "التجديد بعد الإصدار"
+
+msgid ""
+"Also renew certificates this many days after they were issued, even if the "
+"threshold is not reached yet. 0 turns this off. With less than 7 days, "
+"renewals can run into the rate limits of the certificate authority."
+msgstr ""
+"تجديد الشهادات أيضًا بعد هذا العدد من الأيام من إصدارها، حتى لو لم يتم بلوغ "
+"الحد بعد. القيمة 0 توقف ذلك. عند تحديد أقل من 7 أيام، قد تبلغ عمليات التجديد "
+"حدود المعدل لدى سلطة الشهادات."
+
 msgid "Plugin System"
 msgstr "نظام الإضافات"
 
@@ -12482,6 +12734,9 @@ msgstr "التجديد"
 msgid "Days"
 msgstr "أيام"
 
+msgid "Enter a number of days between 0 and 365"
+msgstr "أدخل عددًا من الأيام بين 0 و 365"
+
 msgid "This notification is disabled"
 msgstr "هذا الإشعار معطل"
 
@@ -13614,9 +13869,6 @@ msgstr ""
 
 msgid "Replace and save"
 msgstr "استبدال وحفظ"
-
-msgid "Replace"
-msgstr "استبدال"
 
 msgid "Configuration regenerated"
 msgstr "تم إعادة توليد الإعدادات"
@@ -15234,6 +15486,12 @@ msgstr "هاش (hash)"
 msgid "Random (random)"
 msgstr "عشوائي (random)"
 
+msgid "Needs nginx 1.29.6 or later"
+msgstr "يتطلب nginx 1.29.6 أو أحدث"
+
+msgid "Drain"
+msgstr "تفريغ"
+
 msgid "Upstream %{name} saved and Nginx reloaded"
 msgstr "تم حفظ Upstream %{name} وإعادة تحميل Nginx"
 
@@ -15249,8 +15507,62 @@ msgstr "مفتاح Hash"
 msgid "Consistent Hashing"
 msgstr "التشفير المتسق"
 
+msgid "State"
+msgstr "الحالة"
+
 msgid "Not available with this load balancing method"
 msgstr "غير متاح مع أسلوب توازن الحمل هذا"
+
+msgid ""
+"Drain keeps the clients already bound to the server and sends it no new "
+"ones. Off moves everyone to another server at once."
+msgstr ""
+"يُبقي التفريغ العملاء المرتبطين بالخادم ولا يرسل إليه عملاء جددًا. أما الإيقاف "
+"فينقل الجميع إلى خادم آخر فورًا."
+
+msgid ""
+"Session persistence is off, so a draining server gets no requests, the same "
+"as Off."
+msgstr ""
+"ثبات الجلسة متوقف، لذا لا يتلقى الخادم قيد التفريغ أي طلبات، كما في الإيقاف."
+
+msgid "Session Persistence"
+msgstr "ثبات الجلسة"
+
+msgid ""
+"Keeps a client on the same server with a cookie. Turn it on only for "
+"applications that store sessions on the server itself: it makes the load "
+"less even."
+msgstr ""
+"يُبقي العميل على الخادم نفسه باستخدام ملف تعريف ارتباط. فعّله فقط للتطبيقات "
+"التي تخزن الجلسات على الخادم ذاته، لأنه يجعل الحمل أقل توازنًا."
+
+msgid "Cookie Name"
+msgstr "اسم ملف تعريف الارتباط"
+
+msgid "Groups used by the same site need different names."
+msgstr "تحتاج المجموعات التي يستخدمها الموقع نفسه إلى أسماء مختلفة."
+
+msgid "Cookie Lifetime"
+msgstr "مدة ملف تعريف الارتباط"
+
+msgid "For example 1h; empty lasts until the browser is closed."
+msgstr "مثلًا 1h؛ إذا تُرك فارغًا يستمر حتى إغلاق المتصفح."
+
+msgid "Cookie Path"
+msgstr "مسار ملف تعريف الارتباط"
+
+msgid "Cookie Domain"
+msgstr "نطاق ملف تعريف الارتباط"
+
+msgid "Empty limits the cookie to the host of the request."
+msgstr "إذا تُرك فارغًا يقتصر ملف تعريف الارتباط على مضيف الطلب."
+
+msgid "Cookie Attributes"
+msgstr "سمات ملف تعريف الارتباط"
+
+msgid "Only when every site using this group is served over HTTPS"
+msgstr "فقط عندما تُقدَّم جميع المواقع التي تستخدم هذه المجموعة عبر HTTPS"
 
 msgid "Keepalive"
 msgstr "Keepalive"
@@ -15300,6 +15612,9 @@ msgstr "تفعيل الخادم %{address}"
 
 msgid "Disable server %{address}"
 msgstr "تعطيل الخادم %{address}"
+
+msgid "Takes only the clients already bound to it"
+msgstr "يقبل فقط العملاء المرتبطين به بالفعل"
 
 msgid ""
 "Create shared upstream groups with load balancing and reuse them across "
@@ -15610,6 +15925,30 @@ msgstr "لوحة واحدة"
 
 msgid "Split view"
 msgstr "عرض مقسّم"
+
+#~ msgid ""
+#~ "The certificate for the domain is checked every 30 minutes and renewed "
+#~ "when its remaining validity reaches the threshold configured in settings."
+#~ msgstr ""
+#~ "يتم فحص شهادة النطاق كل 30 دقيقة ويتم تجديدها عندما تصل صلاحيتها المتبقية "
+#~ "إلى الحد المحدد في الإعدادات."
+
+#~ msgid ""
+#~ "Sites and streams that are not enabled are changed too, but Nginx cannot "
+#~ "test them."
+#~ msgstr ""
+#~ "يتم أيضًا تغيير المواقع والتدفقات غير المفعّلة، لكن Nginx لا يستطيع "
+#~ "اختبارها."
+
+#~ msgid ""
+#~ "The server block has another certificate with the key type of the new "
+#~ "one. Replace that one instead."
+#~ msgstr ""
+#~ "تحتوي كتلة الخادم على شهادة أخرى بنوع مفتاح الشهادة الجديدة. استبدل تلك "
+#~ "بدلاً من ذلك."
+
+#~ msgid "The file cannot be parsed"
+#~ msgstr "لا يمكن تحليل الملف"
 
 #~ msgid "Required Settings"
 #~ msgstr "الإعدادات المطلوبة"
