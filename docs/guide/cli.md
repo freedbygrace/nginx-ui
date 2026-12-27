@@ -108,7 +108,13 @@ catalogs and packages hosted on GitHub. Through `X-Node-ID`, a token cannot
 install, update, enable or sync plugins on a remote node, change its marketplace
 sources, answer its marketplace requests question or dismiss its notice, or save
 its plugin settings or GitHub proxy; disabling, uninstalling
-and the other plugin routes are still relayed.
+and the other plugin management routes are still relayed.
+
+Requests to the [HTTP endpoints of a plugin](/plugin/http)
+(`/api/plugins/<plugin id>/http/`) are not relayed for a service token. With
+`X-Node-ID` or `--node-id`, a request the scope of the token allows is refused
+with `403` and error code `40306`. Call that node directly instead, with a
+service token created on it.
 
 ## Configure the client
 
@@ -206,6 +212,21 @@ nginx-ui ctl --token-file /run/secrets/nginx-ui-token api \
 Paths are resolved below `/api`. Query strings are preserved, but absolute URLs
 are rejected so credentials cannot be redirected to another host. Request and
 response bodies are limited to 16 MiB.
+
+## Errors
+
+When the API refuses a request, `ctl` writes the HTTP status and the message of
+the error to standard error and exits with status `1`. An error with a code
+ends with its scope and code:
+
+```text
+Nginx UI API returned HTTP 403: service tokens are not accepted for the HTTP endpoints of a plugin on a remote node. Call that node directly with one of its own service tokens (middleware error 40306)
+```
+
+The line starts with the date and time. When the response holds more than a
+message, such as the fields that failed validation, or is not JSON, `ctl`
+prints it unchanged. Scripts should look for the scope and code rather than the
+wording of the message.
 
 ## Token lifecycle
 

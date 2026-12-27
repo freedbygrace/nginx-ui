@@ -222,11 +222,11 @@ msgstr ""
 "chỉ; hỗ trợ nhiều tên miền."
 
 msgid ""
-"The certificate for the domain is checked every 30 minutes and renewed when "
-"its remaining validity reaches the threshold configured in settings."
+"The certificate for the domain is checked every 30 minutes and renewed as "
+"configured in the certificate settings."
 msgstr ""
-"Chứng chỉ cho tên miền được kiểm tra mỗi 30 phút và được gia hạn khi thời "
-"hạn hiệu lực còn lại đạt đến ngưỡng đã được cấu hình trong cài đặt."
+"Chứng chỉ của tên miền được kiểm tra mỗi 30 phút và được gia hạn theo cài "
+"đặt chứng chỉ."
 
 msgid ""
 "Make sure you have configured a reverse proxy for .well-known directory to "
@@ -1622,6 +1622,16 @@ msgstr ""
 "Khoảng thời gian gia hạn %{days} ngày là quá dài đối với các chứng chỉ có "
 "hiệu lực %{validity} ngày mà Let's Encrypt cấp từ %{date}"
 
+msgid "Certificate Renewal Too Frequent"
+msgstr "Gia hạn chứng chỉ quá thường xuyên"
+
+msgid ""
+"Certificates renew %{days} days after they were issued, which can run into "
+"the Let's Encrypt rate limits"
+msgstr ""
+"Chứng chỉ được gia hạn %{days} ngày sau khi cấp, có thể chạm giới hạn tốc độ "
+"của Let's Encrypt"
+
 msgid "Sync Password File Success"
 msgstr "Đồng bộ tệp mật khẩu thành công"
 
@@ -2928,6 +2938,61 @@ msgstr "Chứng chỉ không có khuyến cáo {0}"
 
 msgid "Database is not initialized"
 msgstr "Cơ sở dữ liệu chưa được khởi tạo"
+
+msgid "Select at least one certificate to replace"
+msgstr "Hãy chọn ít nhất một chứng chỉ để thay thế"
+
+msgid "Invalid or repeated site or stream: {0}"
+msgstr "Trang web hoặc luồng không hợp lệ hoặc bị lặp lại: {0}"
+
+msgid "A selected certificate of {0} cannot be replaced"
+msgstr "Không thể thay thế một chứng chỉ đã chọn của {0}"
+
+msgid "Select only one certificate per server block in {0}"
+msgstr "Chỉ chọn một chứng chỉ cho mỗi khối máy chủ trong {0}"
+
+msgid ""
+"Nothing was changed, because these changed since the preview: {0}; check "
+"them again"
+msgstr ""
+"Chưa thay đổi gì vì các mục sau đã thay đổi kể từ khi xem trước: {0}; hãy "
+"kiểm tra lại"
+
+msgid ""
+"Nothing was changed: the certificate is not confirmed for these server "
+"names: {0}"
+msgstr ""
+"Chưa thay đổi gì: chứng chỉ chưa được xác nhận cho các tên máy chủ sau: {0}"
+
+msgid "The certificate was issued for another node and cannot be used here"
+msgstr "Chứng chỉ này được cấp cho nút khác và không thể dùng ở đây"
+
+msgid "The certificate cannot be used: {0}"
+msgstr "Không thể sử dụng chứng chỉ: {0}"
+
+msgid "The certificate is expired or not valid yet"
+msgstr "Chứng chỉ đã hết hạn hoặc chưa có hiệu lực"
+
+msgid "Nothing was changed: the configuration of {0} was rejected: {1}"
+msgstr "Chưa thay đổi gì: cấu hình của {0} bị từ chối: {1}"
+
+msgid "Nothing was changed: backing up {0} failed: {1}"
+msgstr "Chưa thay đổi gì: sao lưu {0} thất bại: {1}"
+
+msgid "Writing {0} failed, every file was restored: {1}"
+msgstr "Ghi {0} thất bại, mọi tệp đã được khôi phục: {1}"
+
+msgid "The Nginx configuration test failed, every file was restored: {0}"
+msgstr "Kiểm tra cấu hình Nginx thất bại, mọi tệp đã được khôi phục: {0}"
+
+msgid "The Nginx reload failed, every file was restored: {0}"
+msgstr "Tải lại Nginx thất bại, mọi tệp đã được khôi phục: {0}"
+
+msgid ""
+"The change failed and not everything could be restored, check the "
+"configuration: {0}"
+msgstr ""
+"Thay đổi thất bại và không khôi phục được toàn bộ, hãy kiểm tra cấu hình: {0}"
 
 msgid "Filename is empty"
 msgstr "Tên tệp trống"
@@ -4363,6 +4428,49 @@ msgstr ""
 
 msgid "Upstream names starting with {0} are reserved for ingresses"
 msgstr "Các tên upstream bắt đầu bằng {0} được dành riêng cho ingresses"
+
+msgid "Session persistence and drain mode need nginx {0} or later"
+msgstr "Duy trì phiên và chế độ rút tải cần nginx {0} trở lên"
+
+msgid ""
+"Invalid session cookie name: {0}; use letters, digits, dots, underscores and "
+"hyphens"
+msgstr ""
+"Tên cookie phiên không hợp lệ: {0}; hãy dùng chữ cái, chữ số, dấu chấm, dấu "
+"gạch dưới và dấu gạch nối"
+
+msgid ""
+"Invalid session cookie lifetime: {0}; use an nginx time such as 1h, or max"
+msgstr ""
+"Thời hạn cookie phiên không hợp lệ: {0}; hãy dùng thời gian nginx như 1h, "
+"hoặc max"
+
+msgid "Invalid session cookie domain: {0}"
+msgstr "Tên miền cookie phiên không hợp lệ: {0}"
+
+msgid "Invalid session cookie path: {0}; it starts with a slash"
+msgstr ""
+"Đường dẫn cookie phiên không hợp lệ: {0}; phải bắt đầu bằng dấu gạch chéo"
+
+msgid "Invalid SameSite value of the session cookie: {0}"
+msgstr "Giá trị SameSite của cookie phiên không hợp lệ: {0}"
+
+msgid "Browsers accept a SameSite=None cookie only when it is Secure"
+msgstr "Trình duyệt chỉ chấp nhận cookie SameSite=None khi cookie đó là Secure"
+
+msgid ""
+"Session persistence is set by its switch; remove the sticky directive from "
+"the additional directives"
+msgstr ""
+"Duy trì phiên được đặt bằng công tắc riêng; hãy xóa chỉ thị sticky khỏi các "
+"chỉ thị bổ sung"
+
+msgid ""
+"Every server is draining or disabled, so new clients would get an error; "
+"keep one server on"
+msgstr ""
+"Mọi máy chủ đều đang rút tải hoặc đã tắt nên máy khách mới sẽ gặp lỗi; hãy "
+"giữ một máy chủ bật"
 
 msgid "Upstream not found: {0}"
 msgstr "Không tìm thấy upstream: {0}"
@@ -6592,6 +6700,9 @@ msgstr "Xác thực DNS-01 không khả dụng"
 msgid "Renewal threshold is too long for shorter lifetimes"
 msgstr "Ngưỡng gia hạn quá dài so với thời hạn hiệu lực ngắn hơn"
 
+msgid "Certificates renew too soon after they were issued"
+msgstr "Chứng chỉ được gia hạn quá sớm sau khi cấp"
+
 msgid ""
 "Let's Encrypt has rejected certificate requests that ask for OCSP Must "
 "Staple since %{date}, so renewing such a certificate fails."
@@ -6660,6 +6771,22 @@ msgstr ""
 "lớn hơn một nửa thời hạn sẽ khiến chứng chỉ được gia hạn sớm hơn nhiều so "
 "với mức cần thiết."
 
+msgid ""
+"Certificates renew %{days} days after they were issued. Let's Encrypt issues "
+"at most 5 certificates for the same domains in 7 days, so renewals this "
+"frequent can be refused."
+msgstr ""
+"Chứng chỉ được gia hạn %{days} ngày sau khi cấp. Let's Encrypt cấp tối đa 5 "
+"chứng chỉ cho cùng một nhóm tên miền trong 7 ngày, nên việc gia hạn thường "
+"xuyên như vậy có thể bị từ chối."
+
+msgid ""
+"Let's Encrypt issues at most 5 certificates for the same domains in 7 days, "
+"so very frequent renewals can be refused."
+msgstr ""
+"Let's Encrypt cấp tối đa 5 chứng chỉ cho cùng một nhóm tên miền trong 7 "
+"ngày, nên việc gia hạn quá thường xuyên có thể bị từ chối."
+
 msgid "Turn off OCSP Must Staple and issue the certificate again."
 msgstr "Tắt OCSP Must Staple rồi cấp lại chứng chỉ."
 
@@ -6699,6 +6826,13 @@ msgstr ""
 
 msgid "Lower the certificate renewal threshold in Preferences."
 msgstr "Giảm ngưỡng gia hạn chứng chỉ trong Cài đặt."
+
+msgid ""
+"Set Renew After Issuance in Preferences to %{days} days or more, or to 0 to "
+"turn it off."
+msgstr ""
+"Đặt \"Gia hạn sau khi cấp\" trong Cài đặt thành %{days} ngày trở lên, hoặc "
+"thành 0 để tắt."
 
 msgid "Takes effect on %{date}"
 msgstr "Có hiệu lực từ %{date}"
@@ -6842,6 +6976,9 @@ msgstr "Gia hạn thất bại"
 
 msgid "Needs action"
 msgstr "Cần xử lý"
+
+msgid "Replace on sites/streams"
+msgstr "Thay thế trên trang web/luồng"
 
 msgid "Failed to scan certificates"
 msgstr "Không quét được chứng chỉ"
@@ -6998,6 +7135,10 @@ msgid_plural ""
 msgstr[0] ""
 "Ngưỡng gia hạn là %{threshold} ngày. Ngưỡng này áp dụng cho %{count} chứng "
 "chỉ Let's Encrypt."
+
+msgid "It applies to %{count} Let's Encrypt certificate."
+msgid_plural "It applies to %{count} Let's Encrypt certificates."
+msgstr[0] "Áp dụng cho %{count} chứng chỉ Let's Encrypt."
 
 msgid ""
 "The current certificate still includes client authentication; renewed ones "
@@ -7468,6 +7609,106 @@ msgstr "Gia hạn chứng chỉ"
 
 msgid "Renew"
 msgstr "Gia hạn"
+
+msgid "Site or stream"
+msgstr "Trang web hoặc luồng"
+
+msgid "Certificate in use"
+msgstr "Chứng chỉ đang dùng"
+
+msgid "Certificate replaced in %{count} site or stream"
+msgid_plural "Certificate replaced in %{count} sites and streams"
+msgstr[0] "Đã thay thế chứng chỉ trên %{count} trang web và luồng"
+
+msgid "The selected sites and streams will load this certificate:"
+msgstr "Các trang web và luồng đã chọn sẽ tải chứng chỉ này:"
+
+msgid "The certificates were not replaced"
+msgstr "Chứng chỉ chưa được thay thế"
+
+msgid "No site or stream loads a certificate"
+msgstr "Không có trang web hoặc luồng nào tải chứng chỉ"
+
+msgid "Already uses this certificate"
+msgstr "Đã dùng chứng chỉ này"
+
+msgid "Not valid for: %{names}"
+msgstr "Không hợp lệ cho: %{names}"
+
+msgid "The certificate is not valid for: %{names}"
+msgstr "Chứng chỉ không hợp lệ cho: %{names}"
+
+msgid "Replace anyway; browsers will show a warning for these names"
+msgstr "Vẫn thay thế; trình duyệt sẽ hiển thị cảnh báo với các tên này"
+
+msgid ""
+"All files are changed together. If the Nginx configuration test or the "
+"reload fails, every file gets its previous content back."
+msgstr ""
+"Tất cả các tệp được thay đổi cùng lúc. Nếu kiểm tra cấu hình hoặc tải lại "
+"Nginx thất bại, mọi tệp sẽ trở về nội dung trước đó."
+
+msgid ""
+"Some of the files are not loaded by the Nginx of this node, so it cannot "
+"test them."
+msgstr ""
+"Một số tệp không được Nginx của nút này tải nên không thể kiểm tra chúng."
+
+msgid ""
+"Files with sync nodes are sent to those nodes afterwards. Each node tests "
+"its copy itself, and a failure there does not undo the change here."
+msgstr ""
+"Các tệp có nút đồng bộ sau đó được gửi đến các nút đó. Mỗi nút tự kiểm tra "
+"bản sao của mình, và lỗi ở đó không hoàn tác thay đổi tại đây."
+
+msgid "Cannot be compared with the certificate: %{names}"
+msgstr "Không thể so sánh với chứng chỉ: %{names}"
+
+msgid "Review changes (%{count})"
+msgstr "Xem lại thay đổi (%{count})"
+
+msgid "Replace"
+msgstr "Thay thế"
+
+msgid "Set in an included file that other files may share. Change it there."
+msgstr ""
+"Được đặt trong tệp include mà các tệp khác có thể dùng chung. Hãy thay đổi "
+"tại đó."
+
+msgid "The path contains a variable"
+msgstr "Đường dẫn chứa biến"
+
+msgid "The value is not a file path"
+msgstr "Giá trị không phải là đường dẫn tệp"
+
+msgid "The server block has no key for this certificate"
+msgstr "Khối máy chủ không có khóa cho chứng chỉ này"
+
+msgid "Set outside a server block, so it also applies to other sites"
+msgstr "Được đặt ngoài khối máy chủ nên cũng áp dụng cho các trang web khác"
+
+msgid ""
+"The server block keeps another certificate with the key type of the new one. "
+"Nginx serves only one per key type."
+msgstr ""
+"Khối máy chủ vẫn giữ một chứng chỉ khác cùng loại khóa với chứng chỉ mới. "
+"Nginx chỉ dùng một chứng chỉ cho mỗi loại khóa."
+
+msgid ""
+"The server block keeps another certificate whose key type cannot be read"
+msgstr "Khối máy chủ vẫn giữ một chứng chỉ khác không đọc được loại khóa"
+
+msgid "The site is in maintenance mode. Turn it off first."
+msgstr "Trang web đang ở chế độ bảo trì. Hãy tắt chế độ này trước."
+
+msgid "An ingress generates this site. Change the ingress instead."
+msgstr "Trang web này do Ingress tạo ra. Hãy thay đổi Ingress."
+
+msgid "Nginx loads a copy of this file instead of a link to it"
+msgstr "Nginx tải bản sao của tệp này thay vì liên kết đến nó"
+
+msgid "The file cannot be read or parsed"
+msgstr "Không thể đọc hoặc phân tích tệp"
 
 msgid "Retry"
 msgstr "Thử lại"
@@ -10616,6 +10857,18 @@ msgstr ""
 "Gia hạn chứng chỉ khi thời gian hiệu lực còn lại nhỏ hơn hoặc bằng giá trị "
 "này."
 
+msgid "Renew After Issuance"
+msgstr "Gia hạn sau khi cấp"
+
+msgid ""
+"Also renew certificates this many days after they were issued, even if the "
+"threshold is not reached yet. 0 turns this off. With less than 7 days, "
+"renewals can run into the rate limits of the certificate authority."
+msgstr ""
+"Cũng gia hạn chứng chỉ sau khi cấp số ngày này, ngay cả khi chưa đạt đến "
+"ngưỡng. 0 để tắt. Với ít hơn 7 ngày, việc gia hạn có thể chạm giới hạn tốc "
+"độ của cơ quan chứng chỉ."
+
 msgid "Plugin System"
 msgstr "Hệ thống plugin"
 
@@ -12685,6 +12938,9 @@ msgstr "Gia hạn"
 msgid "Days"
 msgstr "Ngày"
 
+msgid "Enter a number of days between 0 and 365"
+msgstr "Nhập số ngày từ 0 đến 365"
+
 msgid "This notification is disabled"
 msgstr "Thông báo này đã bị vô hiệu hóa"
 
@@ -13827,9 +14083,6 @@ msgstr ""
 
 msgid "Replace and save"
 msgstr "Thay thế và lưu"
-
-msgid "Replace"
-msgstr "Thay thế"
 
 msgid "Configuration regenerated"
 msgstr "Cấu hình đã được tạo lại"
@@ -15429,6 +15682,12 @@ msgstr "Hash (hash)"
 msgid "Random (random)"
 msgstr "Ngẫu nhiên (random)"
 
+msgid "Needs nginx 1.29.6 or later"
+msgstr "Cần nginx 1.29.6 trở lên"
+
+msgid "Drain"
+msgstr "Rút tải"
+
 msgid "Upstream %{name} saved and Nginx reloaded"
 msgstr "Upstream %{name} đã được lưu và Nginx đã được tải lại"
 
@@ -15444,8 +15703,63 @@ msgstr "Khóa băm"
 msgid "Consistent Hashing"
 msgstr "Băm nhất quán"
 
+msgid "State"
+msgstr "Trạng thái"
+
 msgid "Not available with this load balancing method"
 msgstr "Không khả dụng với phương pháp cân bằng tải này"
+
+msgid ""
+"Drain keeps the clients already bound to the server and sends it no new "
+"ones. Off moves everyone to another server at once."
+msgstr ""
+"Rút tải giữ các máy khách đã gắn với máy chủ và không gửi thêm máy khách "
+"mới. Tắt sẽ chuyển ngay tất cả sang máy chủ khác."
+
+msgid ""
+"Session persistence is off, so a draining server gets no requests, the same "
+"as Off."
+msgstr ""
+"Duy trì phiên đang tắt nên máy chủ đang rút tải không nhận yêu cầu nào, "
+"giống như Tắt."
+
+msgid "Session Persistence"
+msgstr "Duy trì phiên"
+
+msgid ""
+"Keeps a client on the same server with a cookie. Turn it on only for "
+"applications that store sessions on the server itself: it makes the load "
+"less even."
+msgstr ""
+"Giữ máy khách ở cùng một máy chủ bằng cookie. Chỉ bật cho ứng dụng lưu phiên "
+"ngay trên máy chủ, vì tải sẽ phân bố kém đều hơn."
+
+msgid "Cookie Name"
+msgstr "Tên cookie"
+
+msgid "Groups used by the same site need different names."
+msgstr "Các nhóm dùng cho cùng một trang web cần tên khác nhau."
+
+msgid "Cookie Lifetime"
+msgstr "Thời hạn cookie"
+
+msgid "For example 1h; empty lasts until the browser is closed."
+msgstr "Ví dụ 1h; để trống thì có hiệu lực đến khi đóng trình duyệt."
+
+msgid "Cookie Path"
+msgstr "Đường dẫn cookie"
+
+msgid "Cookie Domain"
+msgstr "Tên miền cookie"
+
+msgid "Empty limits the cookie to the host of the request."
+msgstr "Để trống sẽ giới hạn cookie ở máy chủ của yêu cầu."
+
+msgid "Cookie Attributes"
+msgstr "Thuộc tính cookie"
+
+msgid "Only when every site using this group is served over HTTPS"
+msgstr "Chỉ khi mọi trang web dùng nhóm này đều được phục vụ qua HTTPS"
 
 msgid "Keepalive"
 msgstr "Keepalive"
@@ -15495,6 +15809,9 @@ msgstr "Bật máy chủ %{address}"
 
 msgid "Disable server %{address}"
 msgstr "Tắt máy chủ %{address}"
+
+msgid "Takes only the clients already bound to it"
+msgstr "Chỉ nhận các máy khách đã gắn với nó"
 
 msgid ""
 "Create shared upstream groups with load balancing and reuse them across "
@@ -15822,6 +16139,30 @@ msgstr "Một ô đơn"
 
 msgid "Split view"
 msgstr "Chia đôi màn hình"
+
+#~ msgid ""
+#~ "The certificate for the domain is checked every 30 minutes and renewed "
+#~ "when its remaining validity reaches the threshold configured in settings."
+#~ msgstr ""
+#~ "Chứng chỉ cho tên miền được kiểm tra mỗi 30 phút và được gia hạn khi thời "
+#~ "hạn hiệu lực còn lại đạt đến ngưỡng đã được cấu hình trong cài đặt."
+
+#~ msgid ""
+#~ "Sites and streams that are not enabled are changed too, but Nginx cannot "
+#~ "test them."
+#~ msgstr ""
+#~ "Các trang web và luồng chưa bật cũng được thay đổi, nhưng Nginx không thể "
+#~ "kiểm tra chúng."
+
+#~ msgid ""
+#~ "The server block has another certificate with the key type of the new "
+#~ "one. Replace that one instead."
+#~ msgstr ""
+#~ "Khối máy chủ có một chứng chỉ khác cùng loại khóa với chứng chỉ mới. Hãy "
+#~ "thay thế chứng chỉ đó."
+
+#~ msgid "The file cannot be parsed"
+#~ msgstr "Không thể phân tích tệp"
 
 #~ msgid "Required Settings"
 #~ msgstr "Cài đặt bắt buộc"
