@@ -69,10 +69,14 @@ func AuthorizationToken(authorization string) string {
 // test of the registered GET routes in the router package asks for a decision
 // about every one that carries a guard.
 var serviceTokenWriteGETPaths = map[string]struct{}{
-	"/api/backup":            {},
-	"/api/certs/:id/revoke":  {},
-	"/api/domain/:name/cert": {},
-	"/api/geolite/download":  {},
+	"/api/backup":                      {},
+	"/api/certs/:id/revoke":            {},
+	"/api/domain/:name/cert":           {},
+	"/api/geolite/download":            {},
+	"/api/nodes/:id/domain/:name/cert": {},
+	"/api/sites/:name/https":           {},
+	// Creates the conversation of a file that has none.
+	"/api/llm_messages": {},
 	// Change nothing, but return requests as they came in, like older log
 	// lines.
 	"/api/inspect/events":     {},
