@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -140,33 +139,6 @@ func (r *RollupRow) latency() []*int64 {
 		&r.Lat10, &r.Lat11, &r.Lat12, &r.Lat13, &r.Lat14}
 }
 
-// splitSlowBucket carries over rollups written when lat9 held every request
-// of 5 s or more. Their counts cannot be split, but the slowest request of a
-// row is known: it moves to the bucket its duration belongs in, and the rest
-// stay in lat9, now 5 s to 10 s. A row with one slow request comes out exact.
-func splitSlowBucket(db *gorm.DB) error {
-	const first = 9
-	// The new columns come in as NULL on existing rows, and NULL plus a
-	// count stays NULL, so start them at zero.
-	zero := make([]string, 0, len(LatencyBuckets)-first)
-	for i := first + 1; i <= len(LatencyBuckets); i++ {
-		zero = append(zero, fmt.Sprintf("lat%d = 0", i))
-	}
-	if err := db.Exec("UPDATE rollups SET " + strings.Join(zero, ", ")).Error; err != nil {
-		return err
-	}
-	for i := len(LatencyBuckets); i > first; i-- {
-		q := fmt.Sprintf("UPDATE rollups SET lat9 = lat9 - 1, lat%d = lat%d + 1 WHERE lat9 > 0 AND duration_max_ms >= %d", i, i, LatencyBuckets[i-1])
-		if i < len(LatencyBuckets) {
-			q += fmt.Sprintf(" AND duration_max_ms < %d", LatencyBuckets[i])
-		}
-		if err := db.Exec(q).Error; err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (r *RollupRow) add(ev *Event, stored bool, findings int) {
 	r.Requests++
 	if stored {
@@ -238,8 +210,13 @@ func SeverityOfRank(rank int) Severity {
 
 // Store is the inspection database.
 type Store struct {
-	db   *gorm.DB
-	path string
+	db *gorm.DB
+	// export reads for the downloads. A download lasts as long as the
+	// client takes to receive it; on the one connection of db it would hold
+	// up the writer, whose batches would time out and be lost. A reader of
+	// a database in WAL mode does not block the writer.
+	export *gorm.DB
+	path   string
 
 	enc *zstd.Encoder
 	dec *zstd.Decoder
@@ -259,11 +236,12 @@ func OpenStore(path string) (*Store, error) {
 	if strings.HasPrefix(path, "file:") {
 		dsn = path
 	}
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{
+	config := &gorm.Config{
 		Logger:                 gormlogger.Discard,
 		SkipDefaultTransaction: true,
 		PrepareStmt:            true,
-	})
+	}
+	db, err := gorm.Open(sqlite.Open(dsn), config)
 	if err != nil {
 		return nil, err
 	}
@@ -282,25 +260,9 @@ func OpenStore(path string) (*Store, error) {
 		db.Exec("PRAGMA auto_vacuum = INCREMENTAL")
 		db.Exec("VACUUM")
 	}
-	// Rollups written before the completed columns counted every request's
-	// bytes in the minute it ended, which is what those columns hold.
-	backfill := db.Migrator().HasTable(&RollupRow{}) && !db.Migrator().HasColumn(&RollupRow{}, "CompletedSent")
-	splitSlow := db.Migrator().HasTable(&RollupRow{}) && !db.Migrator().HasColumn(&RollupRow{}, "Lat14")
 	if err := db.AutoMigrate(&EventRow{}, &FindingRow{}, &RollupRow{}); err != nil {
 		_ = sqlDB.Close()
 		return nil, err
-	}
-	if backfill {
-		if err := db.Exec("UPDATE rollups SET completed_sent = bytes_sent, completed_received = bytes_received").Error; err != nil {
-			_ = sqlDB.Close()
-			return nil, err
-		}
-	}
-	if splitSlow {
-		if err := splitSlowBucket(db); err != nil {
-			_ = sqlDB.Close()
-			return nil, err
-		}
 	}
 	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault), zstd.WithEncoderConcurrency(1))
 	if err != nil {
@@ -310,12 +272,34 @@ func OpenStore(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db: db, path: path, enc: enc, dec: dec}, nil
+	// A name of the "file:" form may be a database in memory, which a
+	// second connection would not see: the downloads share db then.
+	export := db
+	if !strings.HasPrefix(path, "file:") {
+		export, err = gorm.Open(sqlite.Open(dsn+"&_query_only=1"), config)
+		if err != nil {
+			_ = sqlDB.Close()
+			return nil, err
+		}
+		if exportDB, err := export.DB(); err == nil {
+			exportDB.SetMaxOpenConns(maxExports)
+		}
+	}
+	return &Store{db: db, export: export, path: path, enc: enc, dec: dec}, nil
 }
+
+// maxExports bounds the downloads that read at the same time; more wait for
+// one of them to finish.
+const maxExports = 2
 
 // Close closes the database.
 func (s *Store) Close() error {
 	s.dec.Close()
+	if s.export != s.db {
+		if exportDB, err := s.export.DB(); err == nil {
+			_ = exportDB.Close()
+		}
+	}
 	sqlDB, err := s.db.DB()
 	if err != nil {
 		return err
@@ -333,6 +317,9 @@ type Record struct {
 	Result   Result
 	Store    bool
 	StoredBy string
+	// RollupHost replaces the host the request counts under in the rollups,
+	// when the hosts of a minute are over their limit.
+	RollupHost string
 }
 
 // Batch is what the writer flushes in one transaction.
@@ -362,7 +349,11 @@ func (b *Batch) Add(r Record) {
 	if b.rollups == nil {
 		b.rollups = map[rollupKey]*RollupRow{}
 	}
-	key := rollupKey{minute: r.Event.Time.Unix() / 60 * 60, kind: r.Event.Kind, host: hostOf(r.Event)}
+	host := r.RollupHost
+	if host == "" {
+		host = hostOf(r.Event)
+	}
+	key := rollupKey{minute: r.Event.Time.Unix() / 60 * 60, kind: r.Event.Kind, host: host}
 	row := b.rollups[key]
 	if row == nil {
 		row = &RollupRow{Minute: key.minute, Kind: string(key.kind), Host: key.host}

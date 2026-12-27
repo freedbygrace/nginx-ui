@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
+	"io"
 	"testing"
 	"time"
 )
@@ -28,7 +30,12 @@ func TestStoreExport(t *testing.T) {
 	if err != nil || n != stored {
 		t.Fatalf("csv wrote %d of %d rows, %v", n, stored, err)
 	}
-	records, err := csv.NewReader(&out).ReadAll()
+	// Excel needs the byte order mark to read UTF-8.
+	bom := []byte("\ufeff")
+	if !bytes.HasPrefix(out.Bytes(), bom) {
+		t.Fatal("csv without a byte order mark")
+	}
+	records, err := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(out.Bytes(), bom))).ReadAll()
 	if err != nil || len(records) != stored+1 || records[0][0] != "id" || records[0][1] != "time" {
 		t.Fatalf("csv = %v, %v", records, err)
 	}
@@ -114,5 +121,98 @@ func TestStoreExport(t *testing.T) {
 	}
 	if exportLimit(0) != ExportDefaultRows || exportLimit(ExportMaxRows*10) != ExportMaxRows {
 		t.Fatal("limits are not applied")
+	}
+}
+
+func TestExportKeepsFormulasOut(t *testing.T) {
+	for in, want := range map[string]string{
+		`=HYPERLINK("http://x","y")`: `'=HYPERLINK("http://x","y")`,
+		"+cmd|' /C calc'!A0":         "'+cmd|' /C calc'!A0",
+		"-2+3":                       "'-2+3",
+		"@SUM(1)":                    "'@SUM(1)",
+		"\t=1":                       "'\t=1",
+		"-12.5":                      "-12.5",
+		"+1":                         "+1",
+		"Mozilla/5.0":                "Mozilla/5.0",
+		"":                           "",
+	} {
+		if got := spreadsheetSafe(in); got != want {
+			t.Errorf("spreadsheetSafe(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	s := openTestStore(t)
+	ctx := context.Background()
+	var b Batch
+	ev := request(func(e *Event) { e.UserAgent = `=HYPERLINK("http://evil","x")` })
+	b.Add(Record{Event: ev, Result: NewDetector(0).Inspect(ev), Store: true})
+	if err := s.Write(ctx, &b); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []string{"csv", "tsv"} {
+		var out bytes.Buffer
+		if _, err := s.ExportEvents(ctx, &out, format, span, "", false, 0, t0.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(out.Bytes(), []byte("\ufeff"))))
+		if format == "tsv" {
+			r.Comma = '\t'
+		}
+		records, err := r.ReadAll()
+		if err != nil || len(records) != 2 {
+			t.Fatalf("%s = %v, %v", format, records, err)
+		}
+		for i, name := range records[0] {
+			if name == "user_agent" && records[1][i] != `'=HYPERLINK("http://evil","x")` {
+				t.Fatalf("%s user agent = %q", format, records[1][i])
+			}
+		}
+	}
+}
+
+// A download as slow as its client must not hold up the writer: its batches
+// would time out and be lost.
+func TestSlowExportDoesNotBlockWrites(t *testing.T) {
+	s := openTestStore(t)
+	ctx := context.Background()
+	var b Batch
+	for i := range 2000 {
+		ev := request(func(e *Event) {
+			e.URI = fmt.Sprintf("/page/%d", i)
+			e.Time = t0.Add(time.Duration(i) * time.Millisecond)
+		})
+		b.Add(Record{Event: ev, Store: true})
+	}
+	if err := s.Write(ctx, &b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Nobody reads the pipe yet: the export stops on its first full buffer
+	// with its rows still open.
+	r, w := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.ExportEvents(ctx, w, "csv", Filter{From: t0.Add(-time.Hour), To: t0.Add(time.Hour)}, "", false, ExportMaxRows, t0.Add(time.Minute))
+		_ = w.CloseWithError(err)
+		done <- err
+	}()
+	first := make([]byte, 1)
+	if _, err := io.ReadFull(r, first); err != nil {
+		t.Fatal(err)
+	}
+
+	writeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	var next Batch
+	next.Add(Record{Event: request(func(e *Event) { e.Time = t0.Add(time.Minute) }), Store: true})
+	if err := s.Write(writeCtx, &next); err != nil {
+		t.Fatalf("write during a download: %v", err)
+	}
+
+	if _, err := io.Copy(io.Discard, r); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }

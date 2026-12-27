@@ -45,6 +45,10 @@ A failed renewal is tried again after 12 hours. When an internal error stops an 
 were saved, the certificate is shown as failed. If its automatic renewal is on, the next try only loads the files into Nginx and sends them to the
 nodes, without a new order. An issuance that failed before that is not repeated automatically.
 
+With **Revoke Old Certificate** turned on, the replaced certificate is revoked once the new one is in place. When that
+fails, the new certificate still counts as issued or renewed, and a warning tells you that the old one may stay valid until it
+expires. Nginx UI does not try to revoke it again.
+
 The `RenewalInterval` name is retained for configuration compatibility. Existing configured values are preserved and
 are interpreted as days of remaining validity after upgrading.
 
@@ -114,6 +118,39 @@ For every registered domain the UI exposes a full DNS record management experien
 This allows you to verify domains for certificate issuance and perform day-to-day DNS maintenance without leaving the dashboard.
 
 > Make sure the selected DNS Credential contains the API tokens and permissions required by the provider to edit DNS records.
+
+## Link a Site to DNS Records
+
+A site can be linked to the `A`, `AAAA` and `CNAME` records of one registered DNS domain. The link shows in the site editor
+which records belong to the site, and warns when a linked record no longer exists at the provider. It works with the same
+providers as the DNS domain management above.
+
+In the site editor, open the **DNS** tab on the right and choose the DNS domain. Then select one or more existing records,
+or create a new one. The name of a new record comes from the first name in `server_name` that belongs to the domain:
+`www.example.com` gives `www`, `*.example.com` gives `*` and `example.com` gives `@`. A new record
+replaces the records that were linked before. The site needs a `server_name` first. The **Add Site** wizard offers the same selection.
+
+The record itself is created at the provider at once. The link and the changes to `server_name` are stored when you save the site.
+
+### What happens to `server_name`
+
+- The names that are already there stay as they are. The name of a linked record is added behind them only when it is missing.
+- A name counts as present when any `server` block of the site covers it, also through a wildcard, a regular expression or the
+  other spelling of an internationalized name.
+- In the site editor, a missing name goes into the first `server` block that names a host. A block with only `_` or `""`
+  is skipped, unless there is no other. When other blocks, such as the HTTPS one, need the name too, add it there yourself. The wizard adds it to every `server` block.
+- You can edit `server_name` at any time while a record is linked.
+
+In **Advance Mode**, Nginx UI stores the link but does not change the configuration text. A message says which names to add to
+`server_name`.
+
+### Remove a link
+
+Remove a record from the selection, or press **Clear** to remove the whole link, and save the site. The DNS records stay at the
+provider, and names that were added to `server_name` stay too. Remove them yourself when the site no longer needs them.
+
+When a linked record was deleted at the provider, the tab offers to recreate it. This creates the record and saves the site
+right away.
 
 ## DNS-01 Challenge
 

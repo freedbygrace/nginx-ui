@@ -25,6 +25,14 @@ nginx ──access_log syslog:server=127.0.0.1:51400 nginx_ui_inspect──▶ U
 - **No disk on the nginx side.** The formats only ever go to syslog.
 - **Nginx is never slowed down.** UDP sends do not wait for the receiver.
   When Nginx UI falls behind, the queue drops events and counts them.
+- **Nothing sends to a closed port.** Nginx logs an error for every request
+  it cannot send. Turning inspection off takes the inspection log out of
+  every site and stream and remembers them, turning it on again puts it
+  back, and sites cannot be inspected while it is off. A site that fails to
+  come back stays on the list, and every start of Nginx UI pauses or resumes
+  by the settings, since app.ini can change them without the page. A restart of the
+  receiver for a change of the settings keeps its socket open; only while
+  Nginx UI itself restarts is nothing listening.
 - **Bounded memory.** The queue holds 8192 events, the detector a fixed
   number of client profiles (least recently seen out first), every live
   subscriber 256 events.
@@ -69,8 +77,13 @@ them to stop such a client at the http server, that server needs
 Detection reads the values as nginx sent them, so a payload in a `password`
 parameter is still found. Before anything is stored or shown, `Redact`
 replaces the values of credential parameters (query, form and JSON bodies),
-credential headers and cookie values (names and lengths stay), and keeps only
-the scheme of `Authorization`. A finding keeps an excerpt of where it matched
+credential request and response headers, cookie values (names and lengths
+stay; of `Set-Cookie` the attributes too), and credential parameters in the
+query and fragment of the URLs of `Referer`, `Location`, `Content-Location`,
+`Refresh` and `Link`, where a redirect carries an authorization code or a
+token. A JSON value cut by the capture limit before its closing quote is
+redacted too, as are numeric values of credential fields. It keeps only the
+scheme of `Authorization`. A finding keeps an excerpt of where it matched
 unless that is a credential.
 
 ## Detection
@@ -88,6 +101,10 @@ unless that is a credential.
   count against the client.
 
 A client's risk score is the sum of its finding weights, halved every hour.
+Ordinary clients cause info and low findings too: a WebDAV client sends
+PROPFIND, an editor opens `/wp-admin/`, a script sends no User-Agent. So info
+findings add nothing to the score, and low ones only when the server answered
+4xx or 5xx, as it does to a probe; payloads, from medium up, always count.
 Detection only reports. Acting on a finding, such as adding the client to a
 deny list, is a separate, explicit step.
 
@@ -112,8 +129,7 @@ while the stored events are a sample; overview responses say which they are.
 Percentiles interpolate inside their histogram bucket. The open bucket above
 30 minutes is bounded only by the slowest request, so there the estimate
 moves on a log scale up to it, and one long download cannot drag p95 or p99
-with it. Rollups from before the slow buckets kept everything over 5 s in one
-bucket; on upgrade the slowest request of each row moves to its own bucket.
+with it.
 
 **Bytes over time.** Nginx logs a request when it ends, so a download that
 ran for 40 minutes would put all its bytes in its last minute. A request or
@@ -128,20 +144,30 @@ nginx has not logged it yet.
 Every rollup also keeps the whole size of the requests that ended in its
 minute (`completed_sent`, `completed_received`), so the total a download
 reached stays visible: the overview reports both, and the data charts switch
-between what was transferring and what completed. Rollups written before
-these columns existed get them filled from their bytes on the first start,
-since they counted every request in the minute it ended.
+between what was transferring and what completed.
 
 **No unbounded growth.** The write rate is bounded by the two limits above
 whatever nginx sends, and the size is checked every minute (two pragmas);
 when the data exceeds the budget, maintenance runs at once instead of
 waiting for its next turn.
+The rollups are keyed by `$host`, which the client sends, so random Host
+headers on a catch-all server would add a row for each request: a minute
+keeps rollups for at most 500 hosts per kind, and further hosts count under
+`(other)`.
 
 **Maintenance** runs at start and every 10 minutes: expire by age in chunks
-of 5000 rows, evict the oldest events down to 80% of `max_database_mb` when
-the data exceeds it, `PRAGMA incremental_vacuum` (the file is created with
+of 5000 rows, evict down to 80% of `max_database_mb` when the data exceeds
+it (the oldest events first, then the oldest rollups, and the oldest findings
+last, so that traffic which only adds rollups cannot push the findings out),
+`PRAGMA incremental_vacuum` (the file is created with
 `auto_vacuum=INCREMENTAL`, so no full VACUUM copy is needed),
-`wal_checkpoint(TRUNCATE)` and `PRAGMA optimize`.
+`wal_checkpoint(TRUNCATE)` and `PRAGMA optimize`. It also deletes the blocks
+that expired more than a day ago from the main database.
+
+The writer and maintenance share one connection, since SQLite writes one at a
+time. Exports read on connections of their own (two at most, query only): a
+download lasts as long as its client takes to receive it, and in WAL mode a
+reader does not hold up the writer, whose batches would otherwise time out.
 
 ## Queries and drill-down
 
@@ -156,13 +182,21 @@ when the filter is only time, kind and host, and the stored events otherwise.
 as CSV, TSV, JSON or NDJSON, rows straight from the database to the
 response, so memory stays flat. A download holds 10,000 rows unless it asks
 for more, and never more than 100,000, which bounds how long it takes and
-how large the file gets. The table to export is the `table` parameter, not
+how large the file gets. CSV and TSV cells that start like a spreadsheet
+formula (`=`, `+`, `-`, `@`, a tab or a carriage return) and are no number
+get a leading quote, since clients choose their user agent and path. The table to export is the `table` parameter, not
 `kind`, which is the filter on the kind of request. A JSON export is an
 object: the export time, the filters with the time window as applied, the
 sort and the limit, then `records`, then `count`. An NDJSON export starts
-with that head under `export` on a line of its own. The frontend builds
-Excel files from the JSON: the records as a table on the first sheet, the
-filters on a second.
+with that head under `export` on a line of its own. A CSV export starts with
+a UTF-8 byte order mark, so that Excel opens it with non-ASCII text intact.
+
+The stored requests, the findings and their exports need `api:write`, as do
+the MCP tools that return them (`mcp:write`): requests carry paths, user
+agents and other personal data. The summaries stay readable with `api:read`,
+but a read-only caller cannot group the paths or user agents of chosen
+clients, nor the clients of chosen paths or user agents, since that returns
+the same.
 
 ## Blocking
 
@@ -180,7 +214,10 @@ come back when it ends, so it leaves the deny file on time.
   worker of its own, which writes the block and gathers the blocks of a burst
   into one refresh of the sources, so one reload of nginx. Loopback, private
   and link-local addresses, the IP whitelist and the trusted proxies are never
-  blocked automatically.
+  blocked automatically. Behind a CDN or a load balancer, nginx must restore
+  the visitor's address with the realip module first, or the score of the
+  proxy rises and blocking it takes the site down for everyone behind it;
+  `docs/guide/config-inspect.md` says so.
 - Country blocks take a two-letter code. At each refresh the source turns
   every blocked country into its networks from the GeoLite database Nginx UI
   downloads, merges adjacent networks into as few prefixes as cover them, and
