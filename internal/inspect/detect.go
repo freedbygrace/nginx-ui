@@ -37,6 +37,9 @@ var Thresholds = struct {
 // scoreHalfLife is how fast the risk score of a client fades.
 const scoreHalfLife = time.Hour
 
+// maxMinuteScore is the most a client's risk score can rise within a minute.
+const maxMinuteScore = 30
+
 // defaultMaxClients bounds the client profiles kept in memory.
 const defaultMaxClients = 50_000
 
@@ -50,6 +53,8 @@ type window struct {
 	sessions      int
 	emptySessions int
 	hosts         map[string]struct{}
+	// points is what the minute added to the risk score.
+	points float64
 }
 
 func (w *window) reset(minute int64) {
@@ -203,7 +208,7 @@ func (d *Detector) Inspect(ev *Event) Result {
 		switch {
 		case ev.Status == 404:
 			w.notFound++
-		case ev.Status == 401 || ev.Status == 403:
+		case failedLogin(ev):
 			w.authFailures++
 		}
 		if w.requests >= Thresholds.Flood && once(p.fired, "request_flood", minute) {
@@ -231,17 +236,42 @@ func (d *Detector) Inspect(ev *Event) Result {
 
 	p.decay(now)
 	clientFindings := 0
+	worst := 0.0
 	for _, f := range findings {
 		if f.Category == CategoryAvailability || f.Category == CategoryPerformance {
 			continue // about the server, not the client
 		}
 		clientFindings++
-		p.Score += scoreOf(f, ev)
+		worst = max(worst, scoreOf(f, ev))
 		p.LastRules = appendRecent(p.LastRules, f.Rule)
 	}
+	// One request counts once, however many rules it matches, and a minute
+	// adds a limited amount: the images of a page on another site could
+	// otherwise get whoever opens it blocked at once.
+	worst = min(worst, maxMinuteScore-w.points)
+	w.points += worst
+	p.Score += worst
 	p.Findings += int64(clientFindings)
 	return Result{Findings: findings, Score: p.Score}
 }
+
+// failedLogin reports whether an answer says that credentials were refused. A
+// 401 to a request that brought none asks for them, as WebDAV and registry
+// clients see it all the time. A 403 without an upstream is nginx itself, such
+// as a deny list: counting it would keep a blocked client blocked for good.
+func failedLogin(ev *Event) bool {
+	switch ev.Status {
+	case 401:
+		return ev.AuthScheme != "" || ev.Method == "POST" || ev.Method == "PUT" || ev.Method == "PATCH"
+	case 403:
+		return !deniedByNginx(ev)
+	}
+	return false
+}
+
+// deniedByNginx reports whether nginx refused a request itself, as it does
+// every request of a client that is blocked.
+func deniedByNginx(ev *Event) bool { return ev.Status == 403 && ev.UpstreamAddr == "" }
 
 // hostInsights notices hosts whose upstream fails.
 func (d *Detector) hostInsights(ev *Event, minute int64) []Finding {

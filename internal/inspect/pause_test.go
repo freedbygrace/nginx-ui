@@ -145,3 +145,108 @@ func TestSynced(t *testing.T) {
 		}
 	}
 }
+
+func TestPauseRemembersBeforeItTakesOut(t *testing.T) {
+	previous := *settings.InspectSettings
+	oldSite, oldList := applySite, listStates
+	t.Cleanup(func() {
+		*settings.InspectSettings = previous
+		applySite, listStates = oldSite, oldList
+	})
+	settings.InspectSettings.DatabasePath = filepath.Join(t.TempDir(), "inspect.db")
+	listStates = func(dir string) ([]FileState, error) {
+		if dir != "sites-available" {
+			return nil, nil
+		}
+		return []FileState{{Name: "a.conf", Inspected: "all"}, {Name: "b.conf", Inspected: "some"}}, nil
+	}
+	calls := 0
+	applySite = func(context.Context, string, bool) error {
+		calls++
+		// Nginx UI could stop here.
+		if list := readPaused(); !slices.Equal(list.Sites, []string{"a.conf", "b.conf"}) {
+			t.Fatalf("not remembered yet: %+v", list)
+		}
+		return nil
+	}
+
+	// A change that was undone meanwhile does nothing.
+	settings.InspectSettings.Enabled = true
+	EnabledChanged(context.Background(), false)
+	if calls != 0 {
+		t.Fatal("paused although inspection is on again")
+	}
+	settings.InspectSettings.Enabled = false
+	EnabledChanged(context.Background(), false)
+	if calls != 2 {
+		t.Fatalf("%d sites paused", calls)
+	}
+}
+
+func TestRetargetFollowsTheListenAddress(t *testing.T) {
+	previous := *settings.InspectSettings
+	oldSite, oldStream, oldList := applySite, applyStream, listStates
+	t.Cleanup(func() {
+		*settings.InspectSettings = previous
+		applySite, applyStream, listStates = oldSite, oldStream, oldList
+	})
+	cfg := settings.InspectSettings
+	cfg.DatabasePath = filepath.Join(t.TempDir(), "inspect.db")
+	cfg.ListenAddress = "127.0.0.1:5000"
+	listStates = func(dir string) ([]FileState, error) {
+		return []FileState{
+			{Name: dir + "/old", targets: []string{SyslogTarget("127.0.0.1:5000")}},
+			{Name: dir + "/by-hand", targets: []string{SyslogTarget("nginx-ui:5000")}},
+			{Name: dir + "/none"},
+		}, nil
+	}
+	var moved []string
+	var failure error
+	record := func(ctx context.Context, name string, _ bool) error {
+		if from, _ := ctx.Value(movedFrom{}).([]string); !slices.Contains(from, SyslogTarget("127.0.0.1:5000")) {
+			t.Errorf("%s is moved from %v", name, from)
+		}
+		moved = append(moved, name)
+		return failure
+	}
+	applySite, applyStream = record, record
+	run := func() []string {
+		moved = nil
+		_ = Retarget(context.Background())
+		return moved
+	}
+
+	// Turning a site on writes the address, with no start in between.
+	rememberAddress(SendAddress())
+	if got := run(); len(got) != 0 {
+		t.Fatalf("moved without a change: %v", got)
+	}
+	// A change that could not reach every file is followed by another.
+	rememberAddress("127.0.0.1:6000")
+	cfg.ListenAddress = "127.0.0.1:51400"
+	want := []string{"sites-available/old", "streams-available/old"}
+	failure = errors.New("nginx -t failed")
+	if got := run(); !slices.Equal(got, want) {
+		t.Fatalf("moved = %v", got)
+	}
+	failure = nil
+	if got := run(); !slices.Equal(got, want) {
+		t.Fatalf("a failure is not tried again: %v", got)
+	}
+	if got := run(); len(got) != 0 {
+		t.Fatalf("moved again: %v", got)
+	}
+}
+
+func TestApplyNeedsTheReceiver(t *testing.T) {
+	previous, old := *settings.InspectSettings, listening
+	t.Cleanup(func() { *settings.InspectSettings, listening = previous, old })
+	settings.InspectSettings.Enabled = true
+	listening = func() bool { return false }
+	if err := ApplySite(context.Background(), "a.conf", true); err != ErrNotListening {
+		t.Fatalf("site: %v", err)
+	}
+	if err := ApplyStream(context.Background(), "s.conf", true); err != ErrNotListening {
+		t.Fatalf("stream: %v", err)
+	}
+}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -20,6 +19,9 @@ import (
 
 // Apply errors.
 var (
+	// ErrNotListening refuses to inspect a file while nothing receives what
+	// nginx would send.
+	ErrNotListening   = errors.New("inspect: traffic inspection is not running, see its status")
 	ErrNoStreamModule = errors.New("inspect: nginx has no stream module")
 	// ErrSynced refuses files that are pushed to other nodes: their nginx
 	// would need the log formats and a receiver of its own.
@@ -111,6 +113,28 @@ func RefreshFormats() error {
 	return errors.Join(errs...)
 }
 
+// listening reports whether the receiver runs.
+var listening = func() bool {
+	svc := Current()
+	return svc != nil && svc.Store != nil
+}
+
+// movedFrom is the context key of the syslog targets an inspected file is moved
+// away from, see Retarget.
+type movedFrom struct{}
+
+// installed reports whether a log format was ever written. Without one no site
+// or stream can be inspected, since nginx refuses a log that names an unknown
+// format.
+func installed() bool {
+	for _, file := range []string{HTTPFormatFile, StreamFile} {
+		if exists, err := nginx.Exists(filepath.Join(nginx.GetConfPath(), file)); exists || err != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // inheritedLogs reads what servers of a block inherit from nginx.conf.
 func inheritedLogs(block string) ([]string, error) {
 	raw, err := nginx.ReadFile(nginx.GetConfEntryPath())
@@ -122,7 +146,7 @@ func inheritedLogs(block string) ([]string, error) {
 		if !filepath.IsAbs(pattern) {
 			pattern = filepath.Join(confDir, pattern)
 		}
-		matches, _ := filepath.Glob(pattern)
+		matches, _ := nginx.Glob(pattern)
 		var contents []string
 		for _, m := range matches {
 			if b, err := nginx.ReadFile(m); err == nil {
@@ -135,10 +159,13 @@ func inheritedLogs(block string) ([]string, error) {
 }
 
 // transform reads a file and returns it with inspection turned on or off.
-func transform(path, block, format string, enable bool) (string, bool, error) {
+func transform(ctx context.Context, path, block, format string, enable bool) (string, bool, error) {
 	raw, err := nginx.ReadFile(path)
 	if err != nil {
 		return "", false, err
+	}
+	if from, ok := ctx.Value(movedFrom{}).([]string); ok {
+		return retarget(string(raw), from, SyslogTarget(SendAddress()))
 	}
 	var inherited []string
 	if enable {
@@ -160,6 +187,9 @@ func synced(ns *model.Namespace, nodes []uint64) bool {
 func ApplySite(ctx context.Context, name string, enable bool) error {
 	if enable && !settings.InspectSettings.Enabled {
 		return ErrDisabled
+	}
+	if enable && !listening() {
+		return ErrNotListening
 	}
 	path, err := site.ResolveAvailablePath(name)
 	if err != nil {
@@ -188,9 +218,13 @@ func ApplySite(ctx context.Context, name string, enable bool) error {
 	// write keeps a concurrent save from being overwritten.
 	release := config.LockApply()
 	defer release()
-	updated, changed, err := transform(path, "http", HTTPFormatName, enable)
+	updated, changed, err := transform(ctx, path, "http", HTTPFormatName, enable)
 	if err != nil || !changed {
 		return err
+	}
+	if enable {
+		// Before the write, so no file sends to an address nobody knows.
+		rememberAddress(SendAddress())
 	}
 	return site.SaveLocked(ctx, name, updated, true, record.NamespaceID, record.SyncNodeIDs, model.PostSyncActionReloadNginx)
 }
@@ -201,6 +235,9 @@ func ApplySite(ctx context.Context, name string, enable bool) error {
 func ApplyStream(ctx context.Context, name string, enable bool) error {
 	if enable && !settings.InspectSettings.Enabled {
 		return ErrDisabled
+	}
+	if enable && !listening() {
+		return ErrNotListening
 	}
 	path, err := stream.ResolveAvailablePath(name)
 	if err != nil {
@@ -221,9 +258,13 @@ func ApplyStream(ctx context.Context, name string, enable bool) error {
 			return err
 		}
 	}
-	updated, changed, err := transform(path, "stream", StreamFormatName, enable)
+	updated, changed, err := transform(ctx, path, "stream", StreamFormatName, enable)
 	if err != nil || !changed {
 		return err
+	}
+	if enable {
+		// Before the write, so no file sends to an address nobody knows.
+		rememberAddress(SendAddress())
 	}
 	return stream.Save(ctx, name, updated, true, record.SyncNodeIDs, model.PostSyncActionReloadNginx)
 }
@@ -234,12 +275,14 @@ type FileState struct {
 	// Inspected is "all", "some" or "none" of its server blocks.
 	Inspected string `json:"inspected"`
 	Error     string `json:"error,omitempty"`
+	// targets are where the inspection logs of its servers send to.
+	targets []string
 }
 
 // States lists the files of sites-available or streams-available.
 func States(dir string) ([]FileState, error) {
 	base := nginx.GetConfPath(dir)
-	entries, err := os.ReadDir(base)
+	entries, err := nginx.ReadDir(base)
 	if err != nil {
 		return nil, err
 	}
@@ -258,6 +301,9 @@ func States(dir string) ([]FileState, error) {
 				state.Inspected = "all"
 			case any:
 				state.Inspected = "some"
+			}
+			if any {
+				state.targets = inspectTargets(string(raw))
 			}
 		}
 		if err != nil {
