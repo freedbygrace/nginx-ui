@@ -7,6 +7,7 @@ package capability
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -22,6 +23,13 @@ import (
 	"github.com/go-acme/lego/v5/challenge/dns01"
 	legolog "github.com/go-acme/lego/v5/log"
 	"github.com/spf13/cast"
+)
+
+var (
+	ErrDNS01CredentialOwner = errors.New("DNS credential belongs to a different plugin; confirm the current provider in the credential editor")
+	// ErrDNS01CredentialUnconfirmed refuses a credential that was saved for the
+	// built-in provider or while no plugin offered the provider.
+	ErrDNS01CredentialUnconfirmed = errors.New("DNS credential is not confirmed for a plugin yet; save it in the credential editor and confirm the current provider")
 )
 
 const (
@@ -76,6 +84,9 @@ func (s *dns01Source) Providers() []dns.ProviderInfo {
 		if entry.Provider.Code == "" {
 			continue
 		}
+		if owner, ok := s.host.OwnerOf(protocol.CapabilityDNS01, entry.Provider.Code); !ok || owner != entry.PluginID {
+			continue
+		}
 		out = append(out, dns.ProviderInfo{
 			Name:     entry.Provider.Name,
 			Code:     entry.Provider.Code,
@@ -94,6 +105,14 @@ func (s *dns01Source) NewChallengeProvider(ctx context.Context, code string, cfg
 	pluginID, ok := s.host.OwnerOf(protocol.CapabilityDNS01, code)
 	if !ok {
 		return nil, nil, noop, dns.ErrProviderNotFound
+	}
+	if cfg.PluginID != "" && cfg.PluginID != pluginID {
+		return nil, nil, noop, ErrDNS01CredentialOwner
+	}
+	// Without a recorded owner the credential comes from an older version, and
+	// its certificates have to keep renewing.
+	if cfg.PluginID == "" && cfg.OwnerRecorded {
+		return nil, nil, noop, ErrDNS01CredentialUnconfirmed
 	}
 
 	caller, release, err := s.host.Acquire(ctx, pluginID)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -139,6 +140,68 @@ func (h *fakeHost) releaseCount() int {
 }
 
 const testPluginID = "com.example.dns"
+
+func TestDNS01RejectsDifferentCredentialOwner(t *testing.T) {
+	caller := newFakeCaller()
+	source := NewDNS01Source(testHost(caller))
+	_, _, release, err := source.NewChallengeProvider(context.Background(), "cloudflare", dns.Configuration{
+		PluginID: "com.example.other",
+	}, nil)
+	release()
+	if !errors.Is(err, ErrDNS01CredentialOwner) {
+		t.Fatalf("error = %v, want credential owner error", err)
+	}
+	if !strings.Contains(err.Error(), "confirm the current provider in the credential editor") {
+		t.Fatalf("error lacks recovery instructions: %v", err)
+	}
+	if len(caller.recorded()) != 0 {
+		t.Fatal("sent credential data to the wrong plugin")
+	}
+}
+
+// A credential saved while no plugin was involved waits for a confirmation.
+func TestDNS01RejectsCredentialRecordedWithoutPlugin(t *testing.T) {
+	caller := newFakeCaller()
+	source := NewDNS01Source(testHost(caller))
+	configuration := testConfiguration()
+	configuration.OwnerRecorded = true
+	_, _, release, err := source.NewChallengeProvider(context.Background(), "cloudflare", configuration, nil)
+	release()
+	if !errors.Is(err, ErrDNS01CredentialUnconfirmed) {
+		t.Fatalf("error = %v, want unconfirmed credential error", err)
+	}
+	if !strings.Contains(err.Error(), "credential editor") {
+		t.Fatalf("error lacks recovery instructions: %v", err)
+	}
+	if len(caller.recorded()) != 0 {
+		t.Fatal("sent credential data to a plugin nobody confirmed")
+	}
+}
+
+// Rows of versions that recorded no owner, and confirmed ones, keep working.
+func TestDNS01AcceptsLegacyAndConfirmedCredentials(t *testing.T) {
+	for name, owner := range map[string]dns.Configuration{
+		"saved by an older version": {},
+		"confirmed for the plugin":  {PluginID: testPluginID, OwnerRecorded: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			caller := newFakeCaller()
+			configuration := testConfiguration()
+			configuration.PluginID, configuration.OwnerRecorded = owner.PluginID, owner.OwnerRecorded
+			provider, _, release, err := NewDNS01Source(testHost(caller)).NewChallengeProvider(context.Background(), "cloudflare", configuration, nil)
+			defer release()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := provider.Present(context.Background(), "example.com", "token", "key"); err != nil {
+				t.Fatal(err)
+			}
+			if len(caller.methodCalls(protocol.MethodDNS01Present)) != 1 {
+				t.Fatal("the plugin did not receive the challenge")
+			}
+		})
+	}
+}
 
 func testHost(caller *fakeCaller) *fakeHost {
 	provider := protocol.DNS01Provider{

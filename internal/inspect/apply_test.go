@@ -96,3 +96,36 @@ func TestApplyNeedsAServer(t *testing.T) {
 		t.Fatal("a broken file is refused")
 	}
 }
+
+// A change of the listen address moves the logs that send to the old one.
+func TestRetargetContent(t *testing.T) {
+	oldTarget, target := SyslogTarget("127.0.0.1:5000"), SyslogTarget("127.0.0.1:51400")
+	in := "server {\n    listen 80;\n    access_log off;\n}\n\nserver {\n    listen 81;\n    server_name b.example;\n}\n\nserver {\n    listen 82;\n}\n"
+	old, _, err := ApplyToContent(in, AccessLogDirective("127.0.0.1:5000", HTTPFormatName), nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A parameter a person added stays, and so does another target.
+	old = strings.Replace(old, HTTPFormatName+";", HTTPFormatName+" if=$loggable;", 1)
+	last := strings.LastIndex(old, "127.0.0.1:5000")
+	old = old[:last] + "nginx-ui:51400" + old[last+len("127.0.0.1:5000"):]
+	if got := inspectTargets(old); len(got) != 3 || got[0] != oldTarget {
+		t.Fatalf("targets = %v", got)
+	}
+
+	moved, changed, err := retarget(old, []string{SyslogTarget("127.0.0.1:4000"), oldTarget}, target)
+	if err != nil || !changed {
+		t.Fatalf("changed=%v err=%v", changed, err)
+	}
+	if strings.Contains(moved, ":5000") || strings.Count(moved, target) != 2 ||
+		!strings.Contains(moved, " if=$loggable;") || !strings.Contains(moved, "server=nginx-ui:51400") {
+		t.Fatalf("moved:\n%s", moved)
+	}
+	restored, _, err := ApplyToContent(moved, testDirective, nil, false)
+	if err != nil || restored != in {
+		t.Fatalf("restored, %v:\n%s", err, restored)
+	}
+	if _, changed, err := retarget(moved, []string{oldTarget}, target); err != nil || changed {
+		t.Fatalf("moved twice: %v", err)
+	}
+}

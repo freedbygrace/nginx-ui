@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SelectProps } from 'antdv-next'
 import type { Ref } from 'vue'
-import type { MethodStash } from './credentialForm'
+import type { MethodStash, ProviderDrafts } from './credentialForm'
 import type { DNSProvider, DNSProviderField } from '@/api/auto_cert'
 import type { DnsCredential } from '@/api/dns_credential'
 import { ExportOutlined, RightOutlined } from '@antdv-next/icons'
@@ -18,6 +18,7 @@ import {
   initialMethod,
   methodNeedsNoInput,
   settingFields,
+  switchProvider,
   visibleCredentialFields,
 } from './credentialForm'
 
@@ -97,6 +98,12 @@ const dnsProviderHint = computed(() => {
   }
 
   if (isDnsRecordManagementSupported.value) {
+    if (current.value?.dns01 === false) {
+      return $gettext(
+        '%{provider} supports DNS record management in DNS Domains but not ACME DNS-01 certificate challenges.',
+        { provider: selectedProviderName.value },
+      )
+    }
     return $gettext(
       '%{provider} can be used for ACME DNS-01 certificate challenges and DNS record management in DNS Domains.',
       { provider: selectedProviderName.value },
@@ -144,6 +151,7 @@ const hasForm = computed(() => !!form.value?.fields?.length || formMethods(form.
 const methods = computed(() => formMethods(form.value))
 const selectedMethod = ref<string>()
 let stash: MethodStash = {}
+let drafts: ProviderDrafts = new Map()
 
 const methodOptions = computed(() => methods.value.map(method => ({
   value: method.name,
@@ -161,8 +169,15 @@ watch([
   () => data.value.code,
   form,
 ], ([record, code], [previousRecord, previousCode]) => {
-  if (record !== previousRecord || code !== previousCode)
+  if (record !== previousRecord) {
+    drafts = new Map()
     stash = {}
+  }
+  else if (code !== previousCode) {
+    ensureConfiguration()
+    switchProvider(data.value.configuration, previousCode, code, drafts, stash)
+    stash = {}
+  }
   if (!form.value) {
     selectedMethod.value = undefined
     return
@@ -231,6 +246,7 @@ function fieldLabel(field: DNSProviderField) {
         class="mt-2"
         variant="providers"
         :provider-count="providers.length"
+        @installed="loadProviders"
       />
       <AAlert
         class="mt-2"

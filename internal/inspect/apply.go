@@ -2,6 +2,7 @@ package inspect
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/0xJacky/Nginx-UI/internal/nginx/textedit"
@@ -29,6 +30,50 @@ func isInspectLog(st *textedit.Statement) bool {
 	return st.Name == "access_log" && len(st.Args) > 0 &&
 		strings.HasPrefix(st.Args[0], "syslog:") &&
 		strings.Contains(st.Args[0], "tag="+SyslogTag)
+}
+
+// inspectTargets lists where the inspection logs of a site or stream file send
+// to.
+func inspectTargets(content string) []string {
+	roots, err := textedit.Parse(content)
+	if err != nil {
+		return nil
+	}
+	var targets []string
+	for _, server := range textedit.ServerBlocks(roots) {
+		for _, st := range server.Children {
+			if isInspectLog(st) {
+				targets = append(targets, st.Args[0])
+			}
+		}
+	}
+	return targets
+}
+
+// retarget makes the inspection logs that send to one of from send to target.
+// Their other parameters, and logs a person pointed elsewhere, stay.
+func retarget(content string, from []string, target string) (string, bool, error) {
+	roots, err := textedit.Parse(content)
+	if err != nil {
+		return "", false, err
+	}
+	servers := textedit.ServerBlocks(roots)
+	changed := false
+	// From the last to the first, so the offsets of the earlier ones stay
+	// valid.
+	for i := len(servers) - 1; i >= 0; i-- {
+		children := servers[i].Children
+		for j := len(children) - 1; j >= 0; j-- {
+			st := children[j]
+			if !isInspectLog(st) || !slices.Contains(from, st.Args[0]) {
+				continue
+			}
+			args := append([]string{target}, st.RawArgs[1:]...)
+			content = content[:st.Start] + "access_log " + strings.Join(args, " ") + ";" + content[st.End:]
+			changed = true
+		}
+	}
+	return content, changed, nil
 }
 
 func commentText(s string) string {
