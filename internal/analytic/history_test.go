@@ -16,8 +16,10 @@ import (
 	"gorm.io/gorm"
 )
 
-// start is on a full hour, so the steps of every range line up with it.
-var start = time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
+// start is on a full hour, so the steps of every range line up with it. It is
+// a day before now: the shutdown flush expires rows by the real clock, which
+// removed every row of a fixed date once it was older than the retention.
+var start = time.Now().UTC().Truncate(time.Hour).Add(-24 * time.Hour)
 
 func useHistory(t *testing.T, days int) *gorm.DB {
 	t.Helper()
