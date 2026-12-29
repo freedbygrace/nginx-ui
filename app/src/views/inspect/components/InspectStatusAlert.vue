@@ -24,11 +24,28 @@ const notice = computed(() => {
       },
     }
   }
-  if (status.error) {
+  if (!status.running) {
     return {
       type: 'error' as const,
       title: $gettext('Traffic inspection is not running'),
-      description: status.error,
+      description: status.error || $gettext('Nginx UI is starting it again.'),
+      action: {
+        label: $gettext('Open preferences'),
+        to: {
+          path: '/preference',
+          query: { tab: 'inspect' },
+        },
+      },
+    }
+  }
+  if (status.write_error) {
+    return {
+      type: 'warning' as const,
+      title: $gettext('Inspection runs, but the last batch of events could not be saved'),
+      description: $gettext('%{error}. Batches lost since the start: %{count}. Traffic keeps being received; this clears with the next batch that is saved.', {
+        error: status.write_error,
+        count: String(status.write_errors),
+      }),
       action: {
         label: $gettext('Open preferences'),
         to: {

@@ -77,16 +77,20 @@ func storePolicy(ev *Event, res Result, s *samplers, perSecond int) (bool, strin
 
 // Status is what the inspection pipeline is doing.
 type Status struct {
-	Enabled       bool              `json:"enabled"`
-	Running       bool              `json:"running"`
-	ListenAddress string            `json:"listen_address"`
-	Error         string            `json:"error,omitempty"`
-	Receiver      ReceiverStats     `json:"receiver"`
-	Stored        uint64            `json:"stored"`
-	WriteErrors   uint64            `json:"write_errors"`
-	LastWrite     time.Time         `json:"last_write"`
-	Database      string            `json:"database"`
-	Maintenance   MaintenanceReport `json:"maintenance"`
+	Enabled       bool   `json:"enabled"`
+	Running       bool   `json:"running"`
+	ListenAddress string `json:"listen_address"`
+	// Error is why inspection does not run.
+	Error string `json:"error,omitempty"`
+	// WriteError is why the last write failed while inspection runs; the
+	// next write that succeeds clears it.
+	WriteError  string            `json:"write_error,omitempty"`
+	Receiver    ReceiverStats     `json:"receiver"`
+	Stored      uint64            `json:"stored"`
+	WriteErrors uint64            `json:"write_errors"`
+	LastWrite   time.Time         `json:"last_write"`
+	Database    string            `json:"database"`
+	Maintenance MaintenanceReport `json:"maintenance"`
 	// Mode is observe or enforce, AutoBlocked the clients blocked since
 	// the start.
 	Mode        string `json:"mode"`
@@ -108,7 +112,11 @@ type Service struct {
 	running  atomic.Bool
 	stored   atomic.Uint64
 	failed   atomic.Uint64
+	// lastErr is why the service does not run; writeErr is why the last
+	// write failed, cleared by the next one that succeeds, since one slow
+	// batch does not stop the service.
 	lastErr  atomic.Pointer[string]
+	writeErr atomic.Pointer[string]
 	lastPut  atomic.Int64
 
 	// cfg is a copy of the settings the service was started with.
@@ -446,6 +454,9 @@ func (s *Service) consume(ctx context.Context, in <-chan *Event, perSecond func(
 		batch   Batch
 		sampled samplers
 		hosts   hostLimiter
+		// retried is set while batch holds the events of a failed write:
+		// its transaction rolled back, so they go with the next one, once.
+		retried bool
 	)
 	flush := func() {
 		if batch.Len() == 0 {
@@ -462,15 +473,21 @@ func (s *Service) consume(ctx context.Context, in <-chan *Event, perSecond func(
 			}
 		}
 		if err := s.Store.Write(wctx, &batch); err != nil {
-			s.failed.Add(1)
 			msg := err.Error()
-			s.lastErr.Store(&msg)
+			s.writeErr.Store(&msg)
+			if !retried && ctx.Err() == nil {
+				logger.Warn("inspect: write, trying again with the next batch:", err)
+				retried = true
+				return
+			}
+			s.failed.Add(1)
 			logger.Warn("inspect: write:", err)
 		} else {
+			s.writeErr.Store(nil)
 			s.stored.Add(uint64(n))
 			s.lastPut.Store(time.Now().UnixMilli())
 		}
-		batch = Batch{}
+		batch, retried = Batch{}, false
 	}
 	defer flush()
 	for {
@@ -556,6 +573,9 @@ func (s *Service) Status() Status {
 	}
 	if msg := s.lastErr.Load(); msg != nil {
 		st.Error = *msg
+	}
+	if msg := s.writeErr.Load(); msg != nil {
+		st.WriteError = *msg
 	}
 	if ms := s.lastPut.Load(); ms > 0 {
 		st.LastWrite = time.UnixMilli(ms)
