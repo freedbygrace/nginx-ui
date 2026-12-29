@@ -11,6 +11,18 @@ a few `send() failed (111: Connection refused)` lines; they stop once it is runn
 Turn inspection off before you uninstall Nginx UI or go back to a version without it: nothing else removes the
 `access_log` lines, and Nginx would log such an error for every request.
 
+Inspecting a site keeps its access log files: a site without an `access_log` of its own gets a copy of the one it
+inherits from `nginx.conf`, since the syslog line would otherwise replace it. Inspection does not need the files.
+**Intelligence > Coverage** controls them separately:
+
+- **Write access log files** turns them off or on for every site and stream set to **Default**, by an
+  `access_log off;` at the top of the `http` and `stream` blocks of `nginx.conf`. Inspected sites follow at once.
+- The **Log file** column sets single sites and streams: **Default** follows the switch, **Off** writes no file
+  whatever `nginx.conf` says. **Own** marks a site with an `access_log` of its own; setting it to **Off** keeps that
+  line as a comment, and **Default** puts it back.
+
+The log viewer and tools such as fail2ban read the files, so they see nothing from a site that writes none.
+
 ```ini
 [inspect]
 Enabled              = true

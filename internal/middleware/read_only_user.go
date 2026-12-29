@@ -76,6 +76,7 @@ var readOnlyUserRoutes = routeSet(
 	"GET /api/inspect/clients",
 	"GET /api/inspect/clients/:addr",
 	"GET /api/inspect/dimensions",
+	"GET /api/inspect/file_log",
 	"GET /api/inspect/overview",
 	"GET /api/inspect/series",
 	"GET /api/inspect/sites",

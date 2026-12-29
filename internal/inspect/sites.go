@@ -173,6 +173,9 @@ func transform(ctx context.Context, path, block, format string, enable bool) (st
 			return "", false, err
 		}
 	}
+	if following, _ := ctx.Value(reinherit{}).(bool); following && enable {
+		return Reinherit(string(raw), AccessLogDirective(SendAddress(), format), inherited)
+	}
 	return ApplyToContent(string(raw), AccessLogDirective(SendAddress(), format), inherited, enable)
 }
 
@@ -274,7 +277,10 @@ type FileState struct {
 	Name string `json:"name"`
 	// Inspected is "all", "some" or "none" of its server blocks.
 	Inspected string `json:"inspected"`
-	Error     string `json:"error,omitempty"`
+	// FileLog is whether its servers write access log files, a FileLog
+	// value.
+	FileLog string `json:"file_log,omitempty"`
+	Error   string `json:"error,omitempty"`
 	// targets are where the inspection logs of its servers send to.
 	targets []string
 }
@@ -304,6 +310,9 @@ func States(dir string) ([]FileState, error) {
 			}
 			if any {
 				state.targets = inspectTargets(string(raw))
+			}
+			if err == nil {
+				state.FileLog, _ = FileLogOf(string(raw))
 			}
 		}
 		if err != nil {
