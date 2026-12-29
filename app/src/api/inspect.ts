@@ -411,12 +411,19 @@ export interface InspectFileState {
   name: string
   /** Whether all, some or none of its server blocks are inspected. */
   inspected: 'all' | 'some' | 'none'
+  /**
+   * Whether its servers write access log files: default follows nginx.conf,
+   * off writes none, own has an access_log of its own, mixed differs by server.
+   */
+  file_log?: InspectFileLog
   error?: string
 }
 
+export type InspectFileLog = 'default' | 'off' | 'own' | 'mixed'
+
 export interface InspectApplyResult {
   name: string
-  action: 'add' | 'remove'
+  action: 'add' | 'remove' | 'default' | 'off'
   success: boolean
   error?: string
 }
@@ -623,6 +630,19 @@ const inspect = {
   },
   applyStreams(add: string[], remove: string[]): Promise<{ results: InspectApplyResult[] }> {
     return http.post('/inspect/streams', { add, remove })
+  },
+  /** Whether nginx.conf gives servers without their own access_log files. */
+  getFileLog(): Promise<{ enabled: boolean }> {
+    return http.get('/inspect/file_log')
+  },
+  setFileLog(enabled: boolean): Promise<{ enabled: boolean }> {
+    return http.post('/inspect/file_log', { enabled })
+  },
+  setSitesFileLog(names: string[], off: boolean): Promise<{ results: InspectApplyResult[] }> {
+    return http.post('/inspect/sites/file_log', { names, off })
+  },
+  setStreamsFileLog(names: string[], off: boolean): Promise<{ results: InspectApplyResult[] }> {
+    return http.post('/inspect/streams/file_log', { names, off })
   },
   getBlocks(): Promise<InspectBlockList> {
     return http.get('/inspect/blocks')

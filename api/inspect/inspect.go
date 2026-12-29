@@ -60,6 +60,12 @@ func InitRouter(r *gin.RouterGroup) {
 	apply := g.Group("", middleware.RequireInteractiveUser(), middleware.RequireSecureSession(), middleware.RejectInDemo())
 	apply.POST("sites", applyFiles(inspect.ApplySite))
 	apply.POST("streams", applyFiles(inspect.ApplyStream))
+	// Whether servers write access log files besides what inspection sends:
+	// for all from nginx.conf, or for single sites and streams.
+	g.GET("file_log", GetFileLog)
+	apply.POST("file_log", SetFileLog)
+	apply.POST("sites/file_log", applyFileLog(inspect.SetSiteFileLog))
+	apply.POST("streams/file_log", applyFileLog(inspect.SetStreamFileLog))
 
 	// Blocks of clients, served to nginx as a blocklist source kind.
 	g.GET("blocks", ListBlocks)

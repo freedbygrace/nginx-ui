@@ -68,3 +68,70 @@ func applyFiles(apply func(ctx context.Context, name string, enable bool) error)
 		c.JSON(http.StatusOK, gin.H{"results": results})
 	}
 }
+
+// fileLogRequest names the sites or streams whose access log files stop or
+// follow nginx.conf again.
+type fileLogRequest struct {
+	Names []string `json:"names" binding:"required,min=1,max=500"`
+	Off   bool     `json:"off"`
+}
+
+// applyFileLog stops or restores the access log files one file at a time, like
+// applyFiles.
+func applyFileLog(apply func(ctx context.Context, name string, off bool) error) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req fileLogRequest
+		if !cosy.BindAndValid(c, &req) {
+			return
+		}
+		action := "default"
+		if req.Off {
+			action = "off"
+		}
+		seen := map[string]bool{}
+		results := []applyResult{}
+		for _, name := range req.Names {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			err := apply(c.Request.Context(), name, req.Off)
+			res := applyResult{Name: name, Action: action, Success: err == nil}
+			if err != nil {
+				res.Error = err.Error()
+			}
+			results = append(results, res)
+		}
+		c.JSON(http.StatusOK, gin.H{"results": results})
+	}
+}
+
+// confFileLog is whether servers without access log files of their own write
+// the ones nginx.conf gives them.
+type confFileLog struct {
+	Enabled bool `json:"enabled"`
+}
+
+// GetFileLog tells whether nginx.conf gives servers access log files.
+func GetFileLog(c *gin.Context) {
+	enabled, err := inspect.ConfFileLog()
+	if err != nil {
+		cosy.ErrHandler(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, confFileLog{Enabled: enabled})
+}
+
+// SetFileLog turns access log files on or off in nginx.conf; inspected servers
+// follow.
+func SetFileLog(c *gin.Context) {
+	var req confFileLog
+	if !cosy.BindAndValid(c, &req) {
+		return
+	}
+	if err := inspect.SetConfFileLogging(c.Request.Context(), req.Enabled); err != nil {
+		cosy.ErrHandler(c, err)
+		return
+	}
+	GetFileLog(c)
+}

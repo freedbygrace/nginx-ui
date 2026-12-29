@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { InspectApplyResult, InspectFileState, InspectSnippets, InspectStatus } from '@/api/inspect'
-import { ReloadOutlined } from '@antdv-next/icons'
+import type { InspectApplyResult, InspectFileLog, InspectFileState, InspectSnippets, InspectStatus } from '@/api/inspect'
+import { DownOutlined, ReloadOutlined } from '@antdv-next/icons'
 import inspect from '@/api/inspect'
 import { useReadOnly } from '@/composables/useReadOnly'
 import CodeBlock from '@/views/preference/components/NginxHostSetup/CodeBlock.vue'
@@ -19,6 +19,9 @@ const selected = ref<string[]>([])
 const search = ref('')
 const isLoading = ref(false)
 const isApplying = ref(false)
+/** Whether nginx.conf gives servers without their own access_log files. */
+const fileLogEnabled = ref<boolean | null>(null)
+const isSwitchingFileLog = ref(false)
 
 async function load() {
   isLoading.value = true
@@ -29,6 +32,11 @@ async function load() {
       inspect.getStreams().catch(() => ({ data: [] as InspectFileState[] })),
       inspect.getSnippets().catch(() => null),
     ])
+    inspect.getFileLog().then(r => {
+      fileLogEnabled.value = r.enabled
+    }).catch(() => {
+      fileLogEnabled.value = null
+    })
     status.value = s
     files.value = { sites: sites.data ?? [], streams: streams.data ?? [] }
     snippets.value = snip
@@ -80,6 +88,84 @@ async function apply(add: string[], remove: string[]) {
   finally {
     isApplying.value = false
   }
+}
+
+async function setFileLog(names: string[], off: boolean) {
+  if (!names.length)
+    return
+  isApplying.value = true
+  try {
+    const res = tab.value === 'sites'
+      ? await inspect.setSitesFileLog(names, off)
+      : await inspect.setStreamsFileLog(names, off)
+    report(res.results ?? [])
+    selected.value = []
+    await load()
+  }
+  catch {
+    // The request layer shows the error.
+  }
+  finally {
+    isApplying.value = false
+  }
+}
+
+async function switchFileLog(on: boolean) {
+  isSwitchingFileLog.value = true
+  try {
+    const res = await inspect.setFileLog(on)
+    fileLogEnabled.value = res.enabled
+    message.success(on
+      ? $gettext('Sites and streams without a setting of their own write access log files again')
+      : $gettext('Sites and streams without a setting of their own no longer write access log files'))
+    await load()
+  }
+  catch {
+    // The request layer shows the error.
+  }
+  finally {
+    isSwitchingFileLog.value = false
+  }
+}
+
+const fileLogMenu = computed(() => ({
+  items: [
+    {
+      key: 'off',
+      label: $gettext('No log file for selected'),
+    },
+    {
+      key: 'default',
+      label: $gettext('Default log file for selected'),
+    },
+  ],
+  onClick: ({ key }: { key: string | number }) => setFileLog(selected.value, key === 'off'),
+}))
+
+function fileLogOptions(state: InspectFileLog | undefined) {
+  const options = [
+    {
+      value: 'default',
+      label: $gettext('Default'),
+    },
+    {
+      value: 'off',
+      label: $gettext('Off'),
+    },
+  ]
+  if (state === 'own') {
+    options.push({
+      value: 'own',
+      label: $gettext('Own'),
+    })
+  }
+  if (state === 'mixed') {
+    options.push({
+      value: 'mixed',
+      label: $gettext('Mixed'),
+    })
+  }
+  return options
 }
 
 function report(results: InspectApplyResult[]) {
@@ -135,6 +221,11 @@ const columns = computed(() => [
     key: 'toggle',
     width: 80,
   },
+  {
+    title: $gettext('Log file'),
+    key: 'file_log',
+    width: 130,
+  },
 ])
 
 const rowSelection = computed(() => isReadOnly.value
@@ -177,6 +268,20 @@ const tabItems = computed(() => [
         {{ $gettext('Turning inspection on adds a syslog access_log to every server block of the file; the log format is installed in nginx.conf the first time. Existing logs are kept. Nginx is tested before each change and the change is undone when the test fails.') }}
       </ATypographyParagraph>
 
+      <AFlex v-if="fileLogEnabled !== null" align="center" gap="small" wrap class="mb-2">
+        <ASwitch
+          :checked="fileLogEnabled"
+          :loading="isSwitchingFileLog"
+          :disabled="isReadOnly || isApplying"
+          :aria-label="$gettext('Write access log files')"
+          @change="(on: unknown) => switchFileLog(!!on)"
+        />
+        <span>{{ $gettext('Write access log files') }}</span>
+        <span class="text-gray-500 dark:text-gray-400">
+          {{ $gettext('For every site and stream set to Default, from nginx.conf. Inspection does not need them; the log viewer and tools such as fail2ban do.') }}
+        </span>
+      </AFlex>
+
       <ATabs v-model:active-key="tab" :items="tabItems" />
 
       <AFlex wrap gap="small" align="center" class="mb-4">
@@ -192,6 +297,12 @@ const tabItems = computed(() => [
           <AButton :disabled="!selected.length" :loading="isApplying" @click="apply([], selected)">
             {{ $gettext('Stop inspecting selected') }}
           </AButton>
+          <ADropdown :menu="fileLogMenu" :disabled="!selected.length || isApplying">
+            <AButton>
+              {{ $gettext('Log files') }}
+              <DownOutlined />
+            </AButton>
+          </ADropdown>
         </template>
       </AFlex>
 
@@ -223,6 +334,18 @@ const tabItems = computed(() => [
               :disabled="isReadOnly || isApplying || !!record.error"
               :aria-label="$gettext('Inspect %{name}', { name: record.name })"
               @change="(on: unknown) => on ? apply([record.name], []) : apply([], [record.name])"
+            />
+          </template>
+          <template v-else-if="column.key === 'file_log'">
+            <ASelect
+              v-if="record.file_log"
+              size="small"
+              class="w-full"
+              :value="record.file_log"
+              :options="fileLogOptions(record.file_log)"
+              :disabled="isReadOnly || isApplying"
+              :aria-label="$gettext('Log file of %{name}', { name: record.name })"
+              @change="(v: unknown) => (v === 'off' || v === 'default') && setFileLog([record.name], v === 'off')"
             />
           </template>
         </template>
