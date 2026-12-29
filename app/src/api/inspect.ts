@@ -103,6 +103,7 @@ export interface InspectStatus {
   running: boolean
   listen_address: string
   error?: string
+  write_error?: string
   receiver: ReceiverStats
   stored: number
   write_errors: number
