@@ -305,8 +305,13 @@ func Reinherit(content, directive string, inherited []string) (string, bool, err
 // choose otherwise on or off in nginx.conf, by an "access_log off" at the top
 // of its http and stream blocks.
 func SetConfFileLog(content string, enabled bool) (string, bool, error) {
+	return setConfFileLogIn(content, enabled, "stream", "http")
+}
+
+// setConfFileLogIn is SetConfFileLog for the named top-level blocks only.
+func setConfFileLogIn(content string, enabled bool, blocks ...string) (string, bool, error) {
 	updated := content
-	for _, block := range []string{"stream", "http"} {
+	for _, block := range blocks {
 		roots, err := textedit.Parse(updated)
 		if err != nil {
 			return "", false, err

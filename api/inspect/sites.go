@@ -74,15 +74,21 @@ func applyFiles(apply func(ctx context.Context, name string, enable bool) error)
 type fileLogRequest struct {
 	Names []string `json:"names" binding:"required,min=1,max=500"`
 	Off   bool     `json:"off"`
+	// Kind is the log to change: access, the default, or error.
+	Kind string `json:"kind" binding:"omitempty,oneof=access error"`
 }
 
-// applyFileLog stops or restores the access log files one file at a time, like
-// applyFiles.
-func applyFileLog(apply func(ctx context.Context, name string, off bool) error) gin.HandlerFunc {
+// applyFileLog stops or restores the access or error log files one file at a
+// time, like applyFiles.
+func applyFileLog(access, errorLog func(ctx context.Context, name string, off bool) error) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req fileLogRequest
 		if !cosy.BindAndValid(c, &req) {
 			return
+		}
+		apply := access
+		if req.Kind == "error" {
+			apply = errorLog
 		}
 		action := "default"
 		if req.Off {
@@ -110,26 +116,47 @@ func applyFileLog(apply func(ctx context.Context, name string, off bool) error) 
 // the ones nginx.conf gives them.
 type confFileLog struct {
 	Enabled bool `json:"enabled"`
+	// ErrorLogEnabled is the same for error log files.
+	ErrorLogEnabled bool `json:"error_log_enabled"`
 }
 
-// GetFileLog tells whether nginx.conf gives servers access log files.
+// confFileLogRequest turns one kind of log file on or off in nginx.conf.
+type confFileLogRequest struct {
+	Enabled bool `json:"enabled"`
+	// Kind is the log to change: access, the default, or error.
+	Kind string `json:"kind" binding:"omitempty,oneof=access error"`
+}
+
+// GetFileLog tells whether nginx.conf gives servers access and error log
+// files.
 func GetFileLog(c *gin.Context) {
 	enabled, err := inspect.ConfFileLog()
 	if err != nil {
 		cosy.ErrHandler(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, confFileLog{Enabled: enabled})
+	errorLog, err := inspect.ConfErrorLog()
+	if err != nil {
+		cosy.ErrHandler(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, confFileLog{Enabled: enabled, ErrorLogEnabled: errorLog})
 }
 
-// SetFileLog turns access log files on or off in nginx.conf; inspected servers
-// follow.
+// SetFileLog turns access or error log files on or off in nginx.conf;
+// inspected servers follow a change of the access log files.
 func SetFileLog(c *gin.Context) {
-	var req confFileLog
+	var req confFileLogRequest
 	if !cosy.BindAndValid(c, &req) {
 		return
 	}
-	if err := inspect.SetConfFileLogging(c.Request.Context(), req.Enabled); err != nil {
+	var err error
+	if req.Kind == "error" {
+		err = inspect.SetConfErrorLogging(req.Enabled)
+	} else {
+		err = inspect.SetConfFileLogging(c.Request.Context(), req.Enabled)
+	}
+	if err != nil {
 		cosy.ErrHandler(c, err)
 		return
 	}

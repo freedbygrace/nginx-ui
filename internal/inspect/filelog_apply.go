@@ -69,6 +69,31 @@ func SetConfFileLogging(ctx context.Context, enabled bool) error {
 // SetSiteFileLog stops or restores the access log files of every server of a
 // site, saved like the editor saves it: tested, put back on failure, reloaded.
 func SetSiteFileLog(ctx context.Context, name string, off bool) error {
+	return saveSite(ctx, name, off, fileLogOf)
+}
+
+// SetSiteErrorLog stops or restores the error log files of every server of a
+// site.
+func SetSiteErrorLog(ctx context.Context, name string, off bool) error {
+	return saveSite(ctx, name, off, errorLogOf)
+}
+
+// SetStreamFileLog stops or restores the access log files of every server of
+// a stream.
+func SetStreamFileLog(ctx context.Context, name string, off bool) error {
+	return saveStream(ctx, name, off, fileLogOf)
+}
+
+// SetStreamErrorLog stops or restores the error log files of every server of
+// a stream.
+func SetStreamErrorLog(ctx context.Context, name string, off bool) error {
+	return saveStream(ctx, name, off, errorLogOf)
+}
+
+// fileEdit reads a site or stream file and returns it changed.
+type fileEdit func(path, block string, off bool) (string, bool, error)
+
+func saveSite(ctx context.Context, name string, off bool, edit fileEdit) error {
 	path, err := site.ResolveAvailablePath(name)
 	if err != nil {
 		return err
@@ -85,16 +110,14 @@ func SetSiteFileLog(ctx context.Context, name string, off bool) error {
 	}
 	release := config.LockApply()
 	defer release()
-	updated, changed, err := fileLogOf(path, "http", off)
+	updated, changed, err := edit(path, "http", off)
 	if err != nil || !changed {
 		return err
 	}
 	return site.SaveLocked(ctx, name, updated, true, record.NamespaceID, record.SyncNodeIDs, model.PostSyncActionReloadNginx)
 }
 
-// SetStreamFileLog stops or restores the access log files of every server of
-// a stream.
-func SetStreamFileLog(ctx context.Context, name string, off bool) error {
+func saveStream(ctx context.Context, name string, off bool, edit fileEdit) error {
 	path, err := stream.ResolveAvailablePath(name)
 	if err != nil {
 		return err
@@ -106,7 +129,7 @@ func SetStreamFileLog(ctx context.Context, name string, off bool) error {
 			return err
 		}
 	}
-	updated, changed, err := fileLogOf(path, "stream", off)
+	updated, changed, err := edit(path, "stream", off)
 	if err != nil || !changed {
 		return err
 	}
@@ -127,4 +150,48 @@ func fileLogOf(path, block string, off bool) (string, bool, error) {
 		}
 	}
 	return SetFileLog(string(raw), off, inherited)
+}
+
+// errorLogOf reads a file and returns it with its error log files stopped or
+// restored.
+func errorLogOf(path, _ string, off bool) (string, bool, error) {
+	raw, err := nginx.ReadFile(path)
+	if err != nil {
+		return "", false, err
+	}
+	return SetErrorLog(string(raw), off)
+}
+
+// ConfErrorLog reports whether nginx.conf lets servers of the http block
+// without an error_log of their own write error log files.
+func ConfErrorLog() (bool, error) {
+	raw, err := nginx.ReadFile(nginx.GetConfEntryPath())
+	if err != nil {
+		return false, err
+	}
+	return ConfErrorLogOf(string(raw))
+}
+
+// SetConfErrorLogging turns error log files on or off in nginx.conf for every
+// server that does not choose otherwise. nginx.conf is tested and put back
+// when nginx rejects it.
+func SetConfErrorLogging(enabled bool) error {
+	switching.Lock()
+	defer switching.Unlock()
+
+	entry := nginx.GetConfEntryPath()
+	raw, err := nginx.ReadFile(entry)
+	if err != nil {
+		return err
+	}
+	updated, changed, err := SetConfErrorLog(string(raw), enabled)
+	if err != nil || !changed {
+		return err
+	}
+	if err := config.CheckAndCreateHistory(entry, updated); err != nil {
+		return err
+	}
+	var w config.GeneratedWriter
+	_, err = w.Apply(entry, []byte(updated))
+	return err
 }
