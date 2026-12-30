@@ -84,6 +84,13 @@ func EnsureInstalled(block string) error {
 	if err != nil || !changed {
 		return err
 	}
+	// The first install also stops the access log files of the block:
+	// inspection does not need them, and they fill disks and the log index
+	// unless someone chooses them. The switch on the Coverage page turns
+	// them on again.
+	if updated, _, err = setConfFileLogIn(updated, false, block); err != nil {
+		return err
+	}
 	if err := config.CheckAndCreateHistory(entry, updated); err != nil {
 		return err
 	}
@@ -280,7 +287,10 @@ type FileState struct {
 	// FileLog is whether its servers write access log files, a FileLog
 	// value.
 	FileLog string `json:"file_log,omitempty"`
-	Error   string `json:"error,omitempty"`
+	// ErrorLog is whether its servers write error log files, a FileLog
+	// value.
+	ErrorLog string `json:"error_log,omitempty"`
+	Error    string `json:"error,omitempty"`
 	// targets are where the inspection logs of its servers send to.
 	targets []string
 }
@@ -313,6 +323,7 @@ func States(dir string) ([]FileState, error) {
 			}
 			if err == nil {
 				state.FileLog, _ = FileLogOf(string(raw))
+				state.ErrorLog, _ = ErrorLogOf(string(raw))
 			}
 		}
 		if err != nil {

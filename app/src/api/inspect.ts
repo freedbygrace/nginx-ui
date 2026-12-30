@@ -416,10 +416,21 @@ export interface InspectFileState {
    * off writes none, own has an access_log of its own, mixed differs by server.
    */
   file_log?: InspectFileLog
+  /** Whether its servers write error log files, with the same values. */
+  error_log?: InspectFileLog
   error?: string
 }
 
 export type InspectFileLog = 'default' | 'off' | 'own' | 'mixed'
+
+/** The log a log file change applies to. */
+export type InspectLogKind = 'access' | 'error'
+
+/** Whether nginx.conf gives servers without logs of their own log files. */
+export interface InspectConfFileLog {
+  enabled: boolean
+  error_log_enabled: boolean
+}
 
 export interface InspectApplyResult {
   name: string
@@ -631,18 +642,18 @@ const inspect = {
   applyStreams(add: string[], remove: string[]): Promise<{ results: InspectApplyResult[] }> {
     return http.post('/inspect/streams', { add, remove })
   },
-  /** Whether nginx.conf gives servers without their own access_log files. */
-  getFileLog(): Promise<{ enabled: boolean }> {
+  /** Whether nginx.conf gives servers without logs of their own log files. */
+  getFileLog(): Promise<InspectConfFileLog> {
     return http.get('/inspect/file_log')
   },
-  setFileLog(enabled: boolean): Promise<{ enabled: boolean }> {
-    return http.post('/inspect/file_log', { enabled })
+  setFileLog(enabled: boolean, kind: InspectLogKind = 'access'): Promise<InspectConfFileLog> {
+    return http.post('/inspect/file_log', { enabled, kind })
   },
-  setSitesFileLog(names: string[], off: boolean): Promise<{ results: InspectApplyResult[] }> {
-    return http.post('/inspect/sites/file_log', { names, off })
+  setSitesFileLog(names: string[], off: boolean, kind: InspectLogKind = 'access'): Promise<{ results: InspectApplyResult[] }> {
+    return http.post('/inspect/sites/file_log', { names, off, kind })
   },
-  setStreamsFileLog(names: string[], off: boolean): Promise<{ results: InspectApplyResult[] }> {
-    return http.post('/inspect/streams/file_log', { names, off })
+  setStreamsFileLog(names: string[], off: boolean, kind: InspectLogKind = 'access'): Promise<{ results: InspectApplyResult[] }> {
+    return http.post('/inspect/streams/file_log', { names, off, kind })
   },
   getBlocks(): Promise<InspectBlockList> {
     return http.get('/inspect/blocks')

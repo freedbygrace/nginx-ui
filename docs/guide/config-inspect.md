@@ -11,15 +11,21 @@ a few `send() failed (111: Connection refused)` lines; they stop once it is runn
 Turn inspection off before you uninstall Nginx UI or go back to a version without it: nothing else removes the
 `access_log` lines, and Nginx would log such an error for every request.
 
-Inspecting a site keeps its access log files: a site without an `access_log` of its own gets a copy of the one it
-inherits from `nginx.conf`, since the syslog line would otherwise replace it. Inspection does not need the files.
-**Intelligence > Coverage** controls them separately:
+Inspection does not need log files, and busy sites can fill a disk and the log index with them. So the first time
+inspection is turned on for sites (or streams), Nginx UI also adds `access_log off;` to the top of the `http` (or
+`stream`) block of `nginx.conf`: sites and streams without an `access_log` of their own stop writing access log files.
+An `access_log` a site writes itself is kept. **Intelligence > Coverage** turns the files back on:
 
-- **Write access log files** turns them off or on for every site and stream set to **Default**, by an
-  `access_log off;` at the top of the `http` and `stream` blocks of `nginx.conf`. Inspected sites follow at once.
-- The **Log file** column sets single sites and streams: **Default** follows the switch, **Off** writes no file
-  whatever `nginx.conf` says. **Own** marks a site with an `access_log` of its own; setting it to **Off** keeps that
-  line as a comment, and **Default** puts it back.
+- **Write access log files** turns them on or off for every site and stream set to **Default**, by that
+  `access_log off;`. Inspected sites follow at once: with the files on, a site without an `access_log` of its own gets
+  a copy of the one it inherits, since the syslog line would otherwise replace it.
+- **Write error log files** does the same for error logs. Nginx has no `error_log off`, so it adds
+  `error_log /dev/null;` (`nul` on Windows) to the `http` and `stream` blocks and keeps the `error_log` lines that
+  were there as comments. The `error_log` of the main context stays, so Nginx still records its own start and stop
+  errors there.
+- The **Access log** and **Error log** columns set single sites and streams: **Default** follows the switch, **Off**
+  writes no file whatever `nginx.conf` says. **Own** marks a site with a log of its own; setting it to **Off** keeps
+  that line as a comment, and **Default** puts it back.
 
 The log viewer and tools such as fail2ban read the files, so they see nothing from a site that writes none.
 

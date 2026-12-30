@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { InspectApplyResult, InspectFileLog, InspectFileState, InspectSnippets, InspectStatus } from '@/api/inspect'
+import type { InspectApplyResult, InspectFileLog, InspectFileState, InspectLogKind, InspectSnippets, InspectStatus } from '@/api/inspect'
 import { DownOutlined, ReloadOutlined } from '@antdv-next/icons'
 import inspect from '@/api/inspect'
 import { useReadOnly } from '@/composables/useReadOnly'
@@ -21,7 +21,10 @@ const isLoading = ref(false)
 const isApplying = ref(false)
 /** Whether nginx.conf gives servers without their own access_log files. */
 const fileLogEnabled = ref<boolean | null>(null)
-const isSwitchingFileLog = ref(false)
+/** Whether nginx.conf gives servers without their own error_log files. */
+const errorLogEnabled = ref<boolean | null>(null)
+/** The log whose switch is being changed. */
+const switchingLog = ref<InspectLogKind | null>(null)
 
 async function load() {
   isLoading.value = true
@@ -34,8 +37,10 @@ async function load() {
     ])
     inspect.getFileLog().then(r => {
       fileLogEnabled.value = r.enabled
+      errorLogEnabled.value = r.error_log_enabled
     }).catch(() => {
       fileLogEnabled.value = null
+      errorLogEnabled.value = null
     })
     status.value = s
     files.value = { sites: sites.data ?? [], streams: streams.data ?? [] }
@@ -90,14 +95,14 @@ async function apply(add: string[], remove: string[]) {
   }
 }
 
-async function setFileLog(names: string[], off: boolean) {
+async function setFileLog(names: string[], off: boolean, kind: InspectLogKind = 'access') {
   if (!names.length)
     return
   isApplying.value = true
   try {
     const res = tab.value === 'sites'
-      ? await inspect.setSitesFileLog(names, off)
-      : await inspect.setStreamsFileLog(names, off)
+      ? await inspect.setSitesFileLog(names, off, kind)
+      : await inspect.setStreamsFileLog(names, off, kind)
     report(res.results ?? [])
     selected.value = []
     await load()
@@ -110,36 +115,84 @@ async function setFileLog(names: string[], off: boolean) {
   }
 }
 
-async function switchFileLog(on: boolean) {
-  isSwitchingFileLog.value = true
+async function switchFileLog(on: boolean, kind: InspectLogKind) {
+  switchingLog.value = kind
   try {
-    const res = await inspect.setFileLog(on)
+    const res = await inspect.setFileLog(on, kind)
     fileLogEnabled.value = res.enabled
-    message.success(on
-      ? $gettext('Sites and streams without a setting of their own write access log files again')
-      : $gettext('Sites and streams without a setting of their own no longer write access log files'))
+    errorLogEnabled.value = res.error_log_enabled
+    if (kind === 'error') {
+      message.success(on
+        ? $gettext('Sites and streams without a setting of their own write error log files again')
+        : $gettext('Sites and streams without a setting of their own no longer write error log files'))
+    }
+    else {
+      message.success(on
+        ? $gettext('Sites and streams without a setting of their own write access log files again')
+        : $gettext('Sites and streams without a setting of their own no longer write access log files'))
+    }
     await load()
   }
   catch {
     // The request layer shows the error.
   }
   finally {
-    isSwitchingFileLog.value = false
+    switchingLog.value = null
   }
 }
+
+const logSwitches = computed(() => [
+  {
+    kind: 'access' as const,
+    checked: fileLogEnabled.value,
+    label: $gettext('Write access log files'),
+    help: $gettext('For every site and stream set to Default, from nginx.conf. Inspection does not need them; the log viewer and tools such as fail2ban do. They can fill the disk on busy sites.'),
+  },
+  {
+    kind: 'error' as const,
+    checked: errorLogEnabled.value,
+    label: $gettext('Write error log files'),
+    help: $gettext('For every site and stream set to Default, from nginx.conf. Nginx still writes its own start and stop errors to its main error log.'),
+  },
+].filter(s => s.checked !== null))
 
 const fileLogMenu = computed(() => ({
   items: [
     {
-      key: 'off',
-      label: $gettext('No log file for selected'),
+      type: 'group' as const,
+      label: $gettext('Access log'),
+      children: [
+        {
+          key: 'access:off',
+          label: $gettext('No access log file for selected'),
+        },
+        {
+          key: 'access:default',
+          label: $gettext('Default access log file for selected'),
+        },
+      ],
     },
     {
-      key: 'default',
-      label: $gettext('Default log file for selected'),
+      type: 'group' as const,
+      label: $gettext('Error log'),
+      children: [
+        {
+          key: 'error:off',
+          label: $gettext('No error log file for selected'),
+        },
+        {
+          key: 'error:default',
+          label: $gettext('Default error log file for selected'),
+        },
+      ],
     },
   ],
-  onClick: ({ key }: { key: string | number }) => setFileLog(selected.value, key === 'off'),
+  onClick: ({ key }: { key: string | number }) => {
+    const [kind, value] = String(key).split(':')
+    setFileLog(selected.value, value === 'off', kind === 'error'
+      ? 'error'
+      : 'access')
+  },
 }))
 
 function fileLogOptions(state: InspectFileLog | undefined) {
@@ -222,8 +275,13 @@ const columns = computed(() => [
     width: 80,
   },
   {
-    title: $gettext('Log file'),
+    title: $gettext('Access log'),
     key: 'file_log',
+    width: 130,
+  },
+  {
+    title: $gettext('Error log'),
+    key: 'error_log',
     width: 130,
   },
 ])
@@ -265,20 +323,20 @@ const tabItems = computed(() => [
       </template>
 
       <ATypographyParagraph type="secondary">
-        {{ $gettext('Turning inspection on adds a syslog access_log to every server block of the file; the log format is installed in nginx.conf the first time. Existing logs are kept. Nginx is tested before each change and the change is undone when the test fails.') }}
+        {{ $gettext('Turning inspection on adds a syslog access_log to every server block of the file; the log format is installed in nginx.conf the first time, which also turns access log files off for sites and streams set to Default. Logs of their own are kept. Nginx is tested before each change and the change is undone when the test fails.') }}
       </ATypographyParagraph>
 
-      <AFlex v-if="fileLogEnabled !== null" align="center" gap="small" wrap class="mb-2">
+      <AFlex v-for="s in logSwitches" :key="s.kind" align="center" gap="small" wrap class="mb-2">
         <ASwitch
-          :checked="fileLogEnabled"
-          :loading="isSwitchingFileLog"
-          :disabled="isReadOnly || isApplying"
-          :aria-label="$gettext('Write access log files')"
-          @change="(on: unknown) => switchFileLog(!!on)"
+          :checked="!!s.checked"
+          :loading="switchingLog === s.kind"
+          :disabled="isReadOnly || isApplying || (switchingLog !== null && switchingLog !== s.kind)"
+          :aria-label="s.label"
+          @change="(on: unknown) => switchFileLog(!!on, s.kind)"
         />
-        <span>{{ $gettext('Write access log files') }}</span>
+        <span>{{ s.label }}</span>
         <span class="text-gray-500 dark:text-gray-400">
-          {{ $gettext('For every site and stream set to Default, from nginx.conf. Inspection does not need them; the log viewer and tools such as fail2ban do.') }}
+          {{ s.help }}
         </span>
       </AFlex>
 
@@ -344,8 +402,20 @@ const tabItems = computed(() => [
               :value="record.file_log"
               :options="fileLogOptions(record.file_log)"
               :disabled="isReadOnly || isApplying"
-              :aria-label="$gettext('Log file of %{name}', { name: record.name })"
+              :aria-label="$gettext('Access log of %{name}', { name: record.name })"
               @change="(v: unknown) => (v === 'off' || v === 'default') && setFileLog([record.name], v === 'off')"
+            />
+          </template>
+          <template v-else-if="column.key === 'error_log'">
+            <ASelect
+              v-if="record.error_log"
+              size="small"
+              class="w-full"
+              :value="record.error_log"
+              :options="fileLogOptions(record.error_log)"
+              :disabled="isReadOnly || isApplying"
+              :aria-label="$gettext('Error log of %{name}', { name: record.name })"
+              @change="(v: unknown) => (v === 'off' || v === 'default') && setFileLog([record.name], v === 'off', 'error')"
             />
           </template>
         </template>

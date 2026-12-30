@@ -64,8 +64,8 @@ func InitRouter(r *gin.RouterGroup) {
 	// for all from nginx.conf, or for single sites and streams.
 	g.GET("file_log", GetFileLog)
 	apply.POST("file_log", SetFileLog)
-	apply.POST("sites/file_log", applyFileLog(inspect.SetSiteFileLog))
-	apply.POST("streams/file_log", applyFileLog(inspect.SetStreamFileLog))
+	apply.POST("sites/file_log", applyFileLog(inspect.SetSiteFileLog, inspect.SetSiteErrorLog))
+	apply.POST("streams/file_log", applyFileLog(inspect.SetStreamFileLog, inspect.SetStreamErrorLog))
 
 	// Blocks of clients, served to nginx as a blocklist source kind.
 	g.GET("blocks", ListBlocks)
